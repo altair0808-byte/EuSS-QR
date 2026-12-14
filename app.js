@@ -1,4 +1,37 @@
 const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+
+// Supabase отдаёт не больше 1000 строк за один запрос (Settings → API → Max rows). Когда за месяц набралось больше
+// 1000 стирок, отчёты и Excel получали только первые 1000 (начало месяца), а конец месяца оставался пустым.
+// Здесь выборки report_* (стирки, замены, подключения, перемещения, замеры) загружаются по страницам до конца.
+// Порядок ts + id нужен, чтобы при разбивке на страницы ни одна строка не потерялась и не повторилась
+// (несколько машин, запущенных одной кнопкой, имеют одинаковое время).
+// Если вызывающий код сам задал .range(), запрос выполняется как есть.
+(function () {
+  const PAGED = /^report_(loads|changes|connects|moves|levels)$/, STEP = 1000, MAX_PAGES = 500;
+  const rpc0 = sb.rpc.bind(sb);
+  sb.rpc = function (fn, args, opts) {
+    const b = rpc0(fn, args, opts);
+    if (!PAGED.test(fn) || (opts && (opts.head || opts.count))) return b;
+    const then0 = b.then.bind(b);
+    b.then = function (ok, bad) {
+      const sp = b.url && b.url.searchParams;
+      if (sp && sp.has('limit')) return then0(ok, bad);          // .range() задан вручную
+      return (async () => {
+        const all = [], seen = new Set();
+        for (let i = 0; i < MAX_PAGES; i++) {
+          const r = await rpc0(fn, args, opts).order('ts').order('id').range(i * STEP, i * STEP + STEP - 1);
+          if (r.error) return r;                                   // ошибку показываем, а не отдаём неполные данные
+          const d = r.data || [];
+          d.forEach(x => { const k = x && x.id != null ? String(x.id) : null; if (k == null || !seen.has(k)) { if (k != null) seen.add(k); all.push(x); } });
+          if (d.length < STEP) return { ...r, data: all, count: all.length };
+        }
+        return { data: null, error: { message: fn + ': слишком много строк за период, сузьте даты' }, status: 400, statusText: 'Too many rows' };
+      })().then(ok, bad);
+    };
+    return b;
+  };
+})();
+
 const $ = s => document.querySelector(s);
 const q = new URLSearchParams(location.search);
 
