@@ -18,8 +18,15 @@ const Blank = (() => {
     const allMain = refs.chemicals.filter(c => c.kind === 'main').sort(bySort), allExtra = refs.chemicals.filter(c => c.kind === 'extra').sort(bySort);
     const mains = allMain.slice(0, 5), extras = allExtra.slice(0, 3);
     const skipped = [...allMain.slice(5), ...allExtra.slice(3)].map(c => c.name);
-    const typeOf = {}, wt = Array(7).fill(null), rec = {}, other = {};
-    refs.washTypes.forEach(w => { const t = TYPES.indexOf(norm(w.name)); if (t >= 0) { typeOf[w.id] = t; wt[t] = w; } else other[w.id] = w.name; });
+    const typeOf = {}, wt = TYPES.map(() => null), rec = {}, other = {};
+    // Режимы, которых нет в шаблоне (например «Порошок»), получают свои блоки по 5 строк после «Спецодежды».
+    // Скрытые режимы блоков не получают: их записи, если есть, показываются предупреждением, как раньше.
+    refs.washTypes.slice().sort(bySort).forEach(w => {
+      const t = TYPES.indexOf(norm(w.name));
+      if (t >= 0) { typeOf[w.id] = t; wt[t] = w; }
+      else if (!w.hidden) { typeOf[w.id] = wt.length; wt.push(w); }
+      else other[w.id] = w.name;
+    });
     refs.recipes.forEach(r => rec[r.wash_type_id + ':' + r.chemical_id] = +r.ml_per_l || 0);
     return { mains, extras, skipped, typeOf, wt, rec, other, water: +refs.water || 55 };
   }
@@ -27,8 +34,8 @@ const Blank = (() => {
   // Раскладка одного дня: loads уже отфильтрованы по shift_date
   function build(loads, refs, date) {
     const S = setup(refs);
-    const grid = TYPES.map(() => Array.from({ length: 12 }, () => [[], []]));
-    const agg = TYPES.map(() => ({ n: 0, kg: 0, ex: [0, 0, 0] }));          // всё, что записано, даже если не влезло в 5 строк
+    const grid = S.wt.map(() => Array.from({ length: 12 }, () => [[], []]));
+    const agg = S.wt.map(() => ({ n: 0, kg: 0, ex: [0, 0, 0] }));          // всё, что записано, даже если не влезло в 5 строк
     const colAll = Array(24).fill(0);
     const lost = [], unknown = {};
     const machineStats = {};
@@ -52,7 +59,7 @@ const Blank = (() => {
       if (cell.length >= SLOTS) lost.push({ type: S.wt[t].name, machine: l.machine, part: part ? 'ночь' : 'день' });
       else cell.push(w);
     });
-    const types = TYPES.map((_, t) => {
+    const types = S.wt.map((_, t) => {
       const w = S.wt[t], n = agg[t].n, kg = agg[t].kg;
       const minutes = w ? +w.minutes || 0 : 0;
       const chem = S.mains.map(c => w ? n * S.water * (S.rec[w.id + ':' + c.id] || 0) : 0);
@@ -197,9 +204,13 @@ const Blank = (() => {
   }
 
   // Формулы листа дня: минуты и расход на литр берутся из настроек сайта
+  const totRow = nTypes => 5 + nTypes * SLOTS;                       // строка «ИТОГО» листа дня: 40 при 7 видах
   function syncFormulas(xml, S) {
-    xml = setFormula(xml, 'C40', 'C5+C10+C15+C20+C25+C30+C35');           // в шаблоне пропущен C25 (синтетика), итог «Количество» занижался
-    for (let t = 0; t < 7; t++) {
+    const TR = totRow(S.wt.length), tops = S.wt.map((_, t) => 5 + t * SLOTS);
+    // итоги по видам (в шаблоне был пропущен C25 — синтетика, итог «Количество» занижался)
+    ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'AH', 'AI', 'AJ', 'AK', 'AL', 'AM', 'AN'].forEach(c => { xml = setFormula(xml, c + TR, tops.map(r => c + r).join('+')); });
+    for (let c = 10; c <= 33; c++) xml = setFormula(xml, LET(c) + TR, `SUM(${LET(c)}5:${LET(c)}${TR - 1})`);   // веса по машинам J…AG
+    for (let t = 0; t < S.wt.length; t++) {
       const r = 5 + t * SLOTS, w = S.wt[t];
       if (w) {
         xml = setFormula(xml, 'D' + r, `C${r}*${+w.minutes || 0}`);
@@ -211,19 +222,53 @@ const Blank = (() => {
   }
 
   // Сбрасывает случайные числа в ячейках веса (J5:AG39), если они не формулы. Шаблон мог сохраниться с тестовыми данными.
-  function clearWeights(xml) {
+  function clearWeights(xml, lastRow = 39) {
     return xml.replace(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (all, col, row, attrs, body) => {
       const c = colNum(col), r = +row;
-      if (c < 10 || c > 33 || r < 5 || r > 39 || (body && /<f\b/.test(body))) return all;
+      if (c < 10 || c > 33 || r < 5 || r > lastRow || (body && /<f\b/.test(body))) return all;
       if (!body || !/<v>[^<]+<\/v>|<is>/.test(body)) return all;
       return '<c r="' + col + row + '"' + attrs.replace(/\s+t="[^"]*"/, '') + '/>';
     });
+  }
+
+  // Добавляет на лист дня по блоку из 5 строк на каждый вид стирки сверх 7 шаблонных (копия оформления «Спецодежды»),
+  // строка «ИТОГО» сдвигается вниз. Объединения ячеек, формулы блока и размер листа переносятся вместе со строками.
+  function extendDay(xml, K) {
+    if (!K) return xml;
+    const N = SLOTS * K, OLD = totRow(TYPES.length), NEW = OLD + N, B0 = OLD - SLOTS;   // B0 = 35, первая строка последнего блока
+    const rowRe = r => new RegExp('<row r="' + r + '"(?:[^>]*?/>|[^>]*?>[\\s\\S]*?</row>)');
+    const moveRow = (rx, from, to) => rx.replace('<row r="' + from + '"', '<row r="' + to + '"')
+      .replace(new RegExp('(<c r="[A-Z]+)' + from + '"', 'g'), '$1' + to + '"');
+    const tot = rowRe(OLD).exec(xml); if (!tot) return xml;
+    let ins = '';
+    for (let k = 1; k <= K; k++) for (let i = 0; i < SLOTS; i++) {
+      const src = rowRe(B0 + i).exec(xml); if (!src) continue;
+      let rx = moveRow(src[0], B0 + i, B0 + i + SLOTS * k);
+      rx = rx.replace(/<f>([^<]*)<\/f>/g, (a, f) => '<f>' + f.replace(/\b([A-Z]{1,2})(\d+)\b/g, (mm, c, r) => (+r >= B0 && +r < OLD) ? c + (+r + SLOTS * k) : mm) + '</f>');
+      rx = rx.replace(/<v>[^<]*<\/v>/g, '<v></v>');
+      ins += rx;
+    }
+    xml = xml.replace(tot[0], () => ins + moveRow(tot[0], OLD, NEW));
+    // объединения ячеек
+    const added = [];
+    xml = xml.replace(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"\s*\/>/g, (all, c1, r1, c2, r2) => {
+      r1 = +r1; r2 = +r2;
+      if (r1 >= OLD) return `<mergeCell ref="${c1}${r1 + N}:${c2}${r2 + N}"/>`;
+      if (r1 >= B0 && r2 < OLD) { for (let k = 1; k <= K; k++) added.push(`<mergeCell ref="${c1}${r1 + SLOTS * k}:${c2}${r2 + SLOTS * k}"/>`); return all; }
+      if (r1 < B0 && r2 === OLD - 1) return `<mergeCell ref="${c1}${r1}:${c2}${r2 + N}"/>`;     // столбец даты A5:A39
+      return all;
+    });
+    if (added.length) xml = xml.replace('</mergeCells>', added.join('') + '</mergeCells>')
+      .replace(/<mergeCells count="(\d+)"/, (a, n) => `<mergeCells count="${+n + added.length}"`);
+    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)(\d+)"/, (a, s, c, r) => `<dimension ref="${s}:${c}${Math.max(+r, NEW)}"`);
+    return xml;
   }
 
   function fillDay(xml, m) {
     xml = setCell(xml, 'A5', serial(m.date));
     m.types.forEach(ty => {
       const r = 5 + ty.t * SLOTS;
+      if (ty.t >= TYPES.length) xml = setCell(xml, 'B' + r, ty.name);       // название нового режима в его блоке
       for (let mach = 1; mach <= 12; mach++) for (let p = 0; p < 2; p++)
         m.grid[ty.t][mach - 1][p].forEach((w, k) => { xml = setCell(xml, LET(colOf(mach, p)) + (r + k), w); });
       xml = setCell(xml, 'C' + r, ty.n);
@@ -235,16 +280,18 @@ const Blank = (() => {
         xml = setCell(xml, LET(36 + i * 2) + r, ty.exTot[i]);                        // AJ, AL, AN
       }
     });
-    const T = m.total;
-    xml = setCell(xml, 'C40', T.n); xml = setCell(xml, 'D40', T.time);
-    T.chem.forEach((v, i) => { xml = setCell(xml, LET(5 + i) + 40, v); });
-    T.colSum.forEach((v, i) => { xml = setCell(xml, LET(10 + i) + 40, v); });
-    xml = setCell(xml, 'AH40', T.kg);
-    for (let i = 0; i < 3; i++) { xml = setCell(xml, LET(35 + i * 2) + 40, T.exQty[i]); xml = setCell(xml, LET(36 + i * 2) + 40, T.exTot[i]); }
+    const T = m.total, TR = totRow(m.types.length);
+    xml = setCell(xml, 'C' + TR, T.n); xml = setCell(xml, 'D' + TR, T.time);
+    T.chem.forEach((v, i) => { xml = setCell(xml, LET(5 + i) + TR, v); });
+    T.colSum.forEach((v, i) => { xml = setCell(xml, LET(10 + i) + TR, v); });
+    xml = setCell(xml, 'AH' + TR, T.kg);
+    for (let i = 0; i < 3; i++) { xml = setCell(xml, LET(35 + i * 2) + TR, T.exQty[i]); xml = setCell(xml, LET(36 + i * 2) + TR, T.exTot[i]); }
     return xml;
   }
 
-  function fillSummary(xml, days) {          // days: {номер: модель}
+  function fillSummary(xml, days, TR = 40) {          // days: {номер: модель}; TR — строка «ИТОГО» листов дня
+    // формулы листа берут итог дня через INDIRECT("'N'!AH40"): если строка «ИТОГО» сдвинулась, ссылки переносятся на неё
+    if (TR !== 40) xml = xml.replace(/(!\$?[A-Z]{1,3}\$?)40(&quot;|")/g, (a, c, q) => c + TR + q);
     const sum = Array(9).fill(0);
     for (let n = 1; n <= 31; n++) {
       const m = days[n], row = 9 + n, T = m && m.total;
@@ -276,12 +323,14 @@ const Blank = (() => {
     }
     for (let n = 1; n <= 31; n++) {
       const p = path[String(n)]; if (!p) throw new Error('В шаблоне нет листа ' + n);
-      let xml = clearWeights(syncFormulas(await zip.file(p).async('string'), S));
+      const K = S.wt.length - TYPES.length;
+      let xml = clearWeights(syncFormulas(extendDay(await zip.file(p).async('string'), K), S), totRow(S.wt.length) - 1);
+      if (!days[n]) S.wt.forEach((w, t) => { if (t >= TYPES.length) xml = setCell(xml, 'B' + (5 + t * SLOTS), w.name); });   // название и на пустых листах
       if (days[n]) xml = fillDay(xml, days[n]);
       zip.file(p, xml);
     }
     const sp = path[SUMMARY]; if (!sp) throw new Error('В шаблоне нет листа «' + SUMMARY + '»');
-    zip.file(sp, fillSummary(await zip.file(sp).async('string'), days));
+    zip.file(sp, fillSummary(await zip.file(sp).async('string'), days, totRow(S.wt.length)));
 
     // Отдельные листы расхода двух дозаторов и общий итог.
     function fillGroupSummary(xml, days, key) {
@@ -411,6 +460,20 @@ const Blank = (() => {
       return xml;
     }
     { const gp=path['Химия по дозаторам']; if(!gp) throw new Error('В шаблоне нет листа «Химия по дозаторам»'); zip.file(gp, fillChemistryDetail(await zip.file(gp).async('string'), days, refs, changes, connects, used)); }
+
+    // Подписи химии берутся из настроек сайта, а не из шаблона: в шаблоне вписаны «Ваниш, Ленор, Порошок», а цифры
+    // идут в порядке сортировки химикатов на сайте. Так подпись над столбцом всегда совпадает с цифрами под ней.
+    const label = async (sheet, mainCols, row, extraCols) => {
+      const gp = path[sheet]; if (!gp) return;
+      let xml = await zip.file(gp).async('string');
+      mainCols.forEach((c, i) => { if (S.mains[i]) xml = setCell(xml, c + row, S.mains[i].name); });
+      extraCols.forEach((c, i) => { if (S.extras[i]) xml = setCell(xml, c + row, S.extras[i].name); });
+      zip.file(gp, xml);
+    };
+    for (let n = 1; n <= 31; n++) await label(String(n), ['E', 'F', 'G', 'H', 'I'], 2, ['AI', 'AK', 'AM']);
+    await label(SUMMARY, ['E', 'F', 'G', 'H', 'I'], 9, ['J', 'K', 'L']);
+    for (const s of ['Расход 1-10', 'Расход 11-12', 'Расход общий']) await label(s, ['D', 'E', 'F', 'G', 'H'], 1, ['I', 'J', 'K']);
+    for (const s of ['Машины 1-10', 'Машины 11-12', 'Сводка по машинам']) await label(s, ['F', 'G', 'H', 'I', 'J'], 1, ['K', 'L', 'M']);
     if (!/fullCalcOnLoad/.test(wb)) zip.file('xl/workbook.xml', wb.replace(/<calcPr\b([^>]*?)\/>/, '<calcPr$1 fullCalcOnLoad="1"/>'));
     return zip;
   }
