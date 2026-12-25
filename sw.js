@@ -1,6 +1,6 @@
 // Service worker EuSS: нужен для установки как приложения и запуска без сети.
 // Данные Supabase НЕ кэшируются — всегда только из сети.
-const VER = 'euss-v23';
+const VER = 'euss-v24';
 const SHELL = [
   './', 'index.html', 'form.html', 'blank.html', 'closing.html', 'closings-report.html',
   'report.html', 'compare.html', 'compare-detail.html', 'journal.html', 'settings.html', 'admin.html', 'qr.html',
@@ -21,7 +21,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VER).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== VER && !k.startsWith('euss-hs-'))   /* кэш раздела HS не трогаем */.map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

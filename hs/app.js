@@ -1,0 +1,100 @@
+// Общее для всех страниц HS: подключение, вход, шапка, ошибки, автовыход.
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const q = new URLSearchParams(location.search);
+const cfgOk = /^https?:\/\/[a-z0-9.:-]+$/i.test(CFG.SUPABASE_URL) && /^[\x21-\x7e]+$/.test(CFG.SUPABASE_ANON_KEY);
+const sb = cfgOk ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: 'euss-hs-auth' } })   // свой вход: не смешивается с входом прачечной в том же браузере
+  : null;
+const ROLE = { staff: 'Сотрудник', admin: 'Админ', superadmin: 'Суперадмин' };
+const KIND = { inv: 'Инвентарь', chem: 'Химикаты' };
+let ME = null;   // { id, login, full_name, role, admin, sup }
+
+const loginToEmail = v => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + CFG.LOGIN_DOMAIN; };
+const showLogin = e => String(e || '').replace('@' + CFG.LOGIN_DOMAIN, '');
+
+// даты по Уральску (UTC+5), в базе то же правило (функция hs_today)
+const isoDay = (shift = 0) => new Date(Date.now() + 5 * 36e5 + shift * 864e5).toISOString().slice(0, 10);
+const ruDay = d => d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '';
+const ruTime = ts => new Date(new Date(ts).getTime() + 5 * 36e5).toISOString().slice(11, 16);
+
+function toast(t) {
+  let e = $('#toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.setAttribute('role', 'status'); document.body.append(e); }
+  e.textContent = t; e.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = '', 2600);
+}
+const errText = e => {
+  const m = String((e && e.message) || e || 'неизвестная ошибка');
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
+  if (/duplicate key/i.test(m)) return 'Такое название уже есть.';
+  if (/row-level security|permission denied/i.test(m)) return 'Недостаточно прав.';
+  return m;
+};
+// ответ базы: данные или исключение. Сбой никогда не выглядит как «ноль записей».
+const must = r => { if (r.error) throw r.error; return r.data; };
+// Supabase отдаёт не больше 1000 строк за раз: читаем страницами до конца. make() возвращает новый запрос.
+async function fetchAll(make) {
+  const all = [];
+  for (let i = 0; ; i += 1000) {
+    const d = must(await make().order('id').range(i, i + 999)); all.push(...d);
+    if (d.length < 1000) return all;
+  }
+}
+async function callFn(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (!error) return data;
+  let m = ''; const c = error.context;
+  if (c && typeof c.json === 'function') {
+    try { m = (await c.json()).error || ''; } catch (e) {}
+    if (!m) m = c.status === 404 ? 'Функция ' + name + ' не найдена в Supabase: создайте её и нажмите Deploy' : 'Ошибка функции ' + name + ' (' + c.status + ')';
+  }
+  throw new Error(m || 'Нет связи с функцией ' + name + '. Проверьте интернет и что она создана в Supabase.');
+}
+
+function header(title) {
+  const home = /(^|\/)(index\.html)?$/.test(location.pathname);
+  const h = document.createElement('header'); h.className = 'hd';
+  h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS"><span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span></a>
+    <nav class="nav">${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
+  document.body.prepend(h);
+  if (home) $('#out').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
+}
+function fail(e, retry) {
+  const m = $('main') || document.body.appendChild(document.createElement('main'));
+  m.innerHTML = `<p class="err" role="alert" style="margin-top:1rem">${esc(errText(e))}</p><button type="button" id="rt" style="margin-top:.75rem">Повторить</button>`;
+  $('#rt').onclick = retry || (() => location.reload());
+}
+
+async function loadMe() {
+  if (!cfgOk) throw new Error('Сайт ещё не подключён к базе: впишите адрес и ключ проекта HS в config.js.');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return null;
+  const p = must(await sb.from('hs_profiles').select('id,login,full_name,role').eq('id', session.user.id).maybeSingle());
+  ME = p ? { ...p, name: p.full_name || p.login, admin: p.role !== 'staff', sup: p.role === 'superadmin' } : { id: session.user.id, none: true };
+  if (ME.role === 'staff') idle();
+  return ME;
+}
+// Начало каждой внутренней страницы. level: 'staff' | 'admin' | 'super'
+async function page(title, level, run) {
+  try {
+    const me = await loadMe();
+    if (!me) { location.replace('index.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return; }
+    if (me.none || (level === 'admin' && !me.admin) || (level === 'super' && !me.sup)) { location.replace('index.html'); return; }
+    header(title); await run();
+  } catch (e) { fail(e); }
+}
+
+// автовыход сотрудника: общий телефон на складе не должен оставаться открытым
+function idle() {
+  const LIM = (Number(CFG.IDLE_MINUTES) || 10) * 6e4, K = 'hs_last'; let last = Date.now(), done = false;
+  const rd = () => { try { return Number(localStorage.getItem(K)) || 0; } catch (e) { return 0; } };
+  const wr = () => { try { localStorage.setItem(K, String(last)); } catch (e) {} };
+  const check = async () => {
+    if (done || Date.now() - Math.max(last, rd()) < LIM) return; done = true;
+    await sb.auth.signOut({ scope: 'local' }); location.replace('index.html');
+  };
+  const prev = rd(); if (prev && Date.now() - prev >= LIM && !idle.fresh) { last = prev; check(); return; }
+  wr();
+  ['pointerdown', 'keydown', 'input', 'scroll'].forEach(ev => addEventListener(ev, () => { if (Date.now() - last > 3000) { last = Date.now(); wr(); } }, { passive: true, capture: true }));
+  setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
+// переключатель из кнопок
+function seg(el, cb) { el.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...el.querySelectorAll('button')].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); cb(b.dataset.v); }; }

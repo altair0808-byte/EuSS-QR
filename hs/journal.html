@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Журнал — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="mid"><div class="top"><h1>Журнал выдач</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button></div>
+<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label></div><div id="res"></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script>
+<script>
+const SHOW_CANCELLED = true;
+// ---- период и фильтры ----
+let REF = { items: [], places: [], recipients: [] }, rows = [], seq = 0;
+function preset(v) {
+  const t = isoDay(), m1 = t.slice(0, 8) + '01'; let a = t, b = t;
+  if (v === 'week') a = isoDay(-6);
+  if (v === 'month') a = m1;
+  if (v === 'prev') { b = new Date(Date.parse(m1) - 864e5).toISOString().slice(0, 10); a = b.slice(0, 8) + '01'; }
+  $('#d1').value = a; $('#d2').value = b;
+}
+async function refs() {
+  const [i, p, r] = await Promise.all(['items', 'places', 'recipients'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))));
+  REF = { items: i, places: p, recipients: r };
+  const o = (l, t) => `<option value="">${t}</option>` + l.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('#fp').innerHTML = o(p.slice().sort((a, b) => a.sort - b.sort || a.id - b.id), 'Все'); $('#fr').innerHTML = o(r.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')), 'Все');
+}
+async function load() {
+  const my = ++seq, a = $('#d1').value, b = $('#d2').value;
+  if (!a || !b || a > b) { rows = []; $('#res').innerHTML = '<p class="err">Проверьте даты: начало периода должно быть не позже конца.</p>'; return; }
+  $('#res').innerHTML = '<p class="hint">Загрузка…</p>';
+  try {
+    const r = await fetchAll(() => { let s = sb.from('hs_issues').select('*').gte('day', a).lte('day', b); if (!SHOW_CANCELLED) s = s.is('cancelled_at', null); return s; });
+    if (my !== seq) return; rows = r; draw();
+  } catch (e) { if (my === seq) { rows = []; $('#res').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; } }
+}
+const picked = () => rows.filter(r => (!$('#fp').value || r.place_id === +$('#fp').value) && (!$('#fr').value || r.recipient_id === +$('#fr').value));
+const nm = (t, id) => (REF[t].find(x => x.id === id) || {}).name || '–';
+seg($('#pr'), v => { preset(v); load(); });
+$('#d1').onchange = $('#d2').onchange = () => { document.querySelectorAll('#pr button').forEach(b => b.classList.remove('on')); load(); };
+$('#fp').onchange = $('#fr').onchange = () => draw();
+
+let limit = 50;
+function draw() {
+  const g = new Map(); picked().forEach(r => { if (!g.has(r.batch)) g.set(r.batch, []); g.get(r.batch).push(r); });
+  const l = [...g.values()].sort((a, b) => b[0].day.localeCompare(a[0].day) || b[0].id - a[0].id), today = isoDay();
+  const mine = r => ME.admin || (r.user_id === ME.id && new Date(Date.parse(r.created_at) + 5 * 36e5).toISOString().slice(0, 10) === today);
+  $('#res').innerHTML = (l.length ? `<p class="hint" style="margin-top:.75rem">Выдач: ${l.length}</p>` : '<p class="hint" style="margin-top:.75rem">За этот период выдач нет.</p>') + l.slice(0, limit).map(b => { const f = b[0], act = b.filter(r => !r.cancelled_at);
+    return `<div class="box bt${act.length ? '' : ' off'}" data-b="${f.batch}"><div class="h"><b>${esc(nm('recipients', f.recipient_id))} · ${esc(nm('places', f.place_id))}</b><small>${ruDay(f.day)}</small></div>
+      <small>Выдал: ${esc(f.user_name)}, запись ${ruDay(new Date(Date.parse(f.created_at) + 5 * 36e5).toISOString())} в ${ruTime(f.created_at)}</small>
+      <ul class="sum">${b.map(r => { const i = REF.items.find(x => x.id === r.item_id) || { name: '–', unit: '' };
+        return `<li class="${r.cancelled_at ? 'x' : ''}"><span>${esc(i.name)}</span><b>${Num.fmt(r.qty)} ${esc(i.unit)}</b>${r.cancelled_at ? `<small>отменил ${esc(r.cancelled_by)}</small>` : act.length > 1 && mine(r) ? `<button type="button" class="danger" data-c="${r.id}" aria-label="Отменить: ${esc(i.name)}">Отменить</button>` : ''}</li>`; }).join('')}</ul>
+      ${act.length && mine(f) ? `<div class="row"><button type="button" class="mini danger" data-c="${act.map(r => r.id).join()}">Отменить выдачу</button></div>` : ''}</div>`; }).join('')
+    + (l.length > limit ? '<button type="button" id="more" style="margin:1rem auto;display:flex">Показать ещё</button>' : '');
+  if ($('#more')) $('#more').onclick = () => { limit += 50; draw(); };
+}
+$('#res').onclick = async e => {
+  const b = e.target.closest('[data-c]'); if (!b) return; const ids = b.dataset.c.split(',').map(Number);
+  if (!confirm(ids.length > 1 ? 'Отменить выдачу, позиций: ' + ids.length + '?' : 'Отменить эту позицию?')) return;
+  b.disabled = true;
+  try { must(await sb.rpc('hs_issue_cancel', { p_ids: ids })); toast('Отменено'); await load(); } catch (x) { toast(errText(x)); b.disabled = false; }
+};
+page('Журнал', 'staff', async () => { preset('month'); await refs(); await load(); });
+</script>
+<script src="pwa.js"></script>
+</body></html>

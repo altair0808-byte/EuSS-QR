@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Склад — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="mid"><p class="hint">Загрузка…</p></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="scanner.js"></script>
+<script>
+const nextUrl = () => { const n = q.get('next') || ''; return /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n) ? n : null; };
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const tile = (href, icon, t, d, main) => `<a class="tile${main ? ' main' : ''}" href="${href}">${svg(icon)}<span><b>${t}</b><small>${d}</small></span></a>`;
+
+function loginView() {
+  $('main').innerHTML = `<div class="lw"><div class="box"><img src="euss-logo.png" alt="EuSS"><h1>Вход в HS</h1><p class="hint">Инвентарь и химикаты</p>
+    <form id="lf"><label>Логин<input id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Пароль<input id="pw" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="er" role="alert"></p><div class="lrow"><button class="btn p" id="go" type="submit">Войти</button><button id="qrb" type="button">По QR</button></div></form></div><p style="margin-top:1rem;text-align:center"><a class="btn ghost" href="../index.html">← Перейти в прачечную</a></p></div>`;
+  const busy = on => { $('#go').disabled = $('#qrb').disabled = on; };
+  const say = t => { $('#er').textContent = t; };
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); busy(true); say('');
+    const { error } = await sb.auth.signInWithPassword({ email: loginToEmail($('#em').value), password: $('#pw').value });
+    if (error) { say(/invalid/i.test(error.message) ? 'Неверный логин или пароль' : errText(error)); busy(false); return; }
+    idle.fresh = true; start();
+  };
+  $('#qrb').onclick = () => QrScan.open(async code => {
+    busy(true); say('');
+    try {
+      const d = await callFn('hs-badge-login', { code });
+      must(await sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'magiclink' }));
+      idle.fresh = true; start();
+    } catch (e) { say(errText(e)); busy(false); }
+  });
+}
+
+async function home() {
+  header('Склад');
+  const d = isoDay(), rows = await fetchAll(() => sb.from('hs_issues').select('id,batch').eq('day', d).is('cancelled_at', null));
+  $('main').innerHTML = `<div class="top"><p class="eb">${ruDay(d)}</p><h1>${esc(ME.name)}</h1></div>
+    <p class="hint">${ME.admin ? 'Сегодня выдано' : 'Вы выдали сегодня'}: выдач ${new Set(rows.map(r => r.batch)).size}, позиций ${rows.length}</p>
+    <div class="tiles">
+    ${tile('issue.html', '<path d="M12 5v14M5 12h14"/>', 'Выдать', 'Что, кому и на какой объект', true)}
+    ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Все выдачи, поиск и отмена' : 'Ваши выдачи и отмена за сегодня')}
+    ${ME.admin ? tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Сколько, кому и куда выдали, Excel')
+      + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, объекты, получатели') : ''}
+    ${ME.sup ? tile('users.html', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', 'Сотрудники', 'Доступ, роли и пароли')
+      + tile('badges.html', '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 20h1"/>', 'Бейджи QR', 'Печать и отзыв бейджей') : ''}</div>`;
+}
+
+async function start() {
+  try {
+    const me = await loadMe();
+    if (!me) { loginView(); return; }
+    if (me.none) {
+      header('Склад'); $('main').innerHTML = '<div class="top"><h1>Нет доступа</h1></div><p class="hint">Этому аккаунту не выдан доступ к HS. Обратитесь к суперадмину.</p>'; return;
+    }
+    const n = nextUrl(); if (n) { location.replace(n); return; }
+    await home();
+  } catch (e) { fail(e); }
+}
+start();
+</script>
+<script src="pwa.js"></script>
+</body></html>

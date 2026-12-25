@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Справочники — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="mid"><div class="top"><h1>Справочники</h1></div>
+<div class="seg" id="tb"><button type="button" data-v="inv" class="on" aria-pressed="true">Инвентарь</button><button type="button" data-v="chem" aria-pressed="false">Химикаты</button><button type="button" data-v="places" aria-pressed="false">Объекты</button><button type="button" data-v="recipients" aria-pressed="false">Получатели</button></div>
+<form class="box addf" id="af"><label>Добавить<input id="an" maxlength="80" required autocomplete="off"></label><label id="aul">Ед.<input id="au" maxlength="10" list="ul"></label><button class="btn p">Добавить</button></form>
+<datalist id="ul"><option value="шт"><option value="л"><option value="кг"><option value="пачка"><option value="рулон"><option value="пара"></datalist>
+<p class="hint">Название и единица сохраняются сразу после правки. Скрытое не предлагается при выдаче, но остаётся в журнале и анализе.</p>
+<div class="box lst" id="ls"></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script>
+<script>
+let tab = 'inv', list = [];
+const isItem = () => tab === 'inv' || tab === 'chem', tbl = () => isItem() ? 'items' : tab;
+async function load() {
+  const t = tab; $('#aul').hidden = !isItem(); $('#af').classList.toggle('nu', !isItem()); $('#au').value = tab === 'chem' ? 'л' : 'шт';
+  try {
+    const l = await fetchAll(() => { const s = sb.from('hs_' + tbl()).select('*'); return isItem() ? s.eq('kind', tab) : s; }); if (t !== tab) return;
+    list = l.sort((a, b) => a.archived - b.archived || (t === 'recipients' ? a.name.localeCompare(b.name, 'ru') : a.sort - b.sort || a.id - b.id)); draw();
+  } catch (e) { $('#ls').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; }
+}
+const draw = () => { $('#ls').innerHTML = list.map(x => `<div class="set${isItem() ? '' : ' nu'}${x.archived ? ' off' : ''}" data-id="${x.id}"><input data-f="name" maxlength="80" value="${esc(x.name)}" aria-label="Название">${isItem() ? `<input data-f="unit" maxlength="10" list="ul" value="${esc(x.unit)}" aria-label="Единица: ${esc(x.name)}">` : ''}<button type="button" class="mini">${x.archived ? 'Вернуть' : 'Скрыть'}</button></div>`).join('') || '<p class="hint" style="padding:0 1rem">Пока пусто</p>'; };
+$('#af').onsubmit = async e => {
+  e.preventDefault(); const name = $('#an').value.trim().replace(/\s+/g, ' '); if (!name) return;
+  const row = isItem() ? { kind: tab, name, unit: $('#au').value.trim() || 'шт' } : { name };
+  try { must(await sb.from('hs_' + tbl()).insert(row)); $('#an').value = ''; toast('Добавлено'); load(); } catch (x) { toast(errText(x)); }
+};
+$('#ls').onchange = async e => {
+  const r = e.target.closest('.set'), x = list.find(y => y.id === +r.dataset.id), f = e.target.dataset.f, v = e.target.value.trim().replace(/\s+/g, ' ');
+  if (!v || v === x[f]) { e.target.value = x[f]; return; }
+  const { error } = await sb.from('hs_' + tbl()).update({ [f]: v }).eq('id', x.id);
+  if (!error) { x[f] = v; e.target.value = v; toast('Сохранено'); return; }
+  const same = tab === 'recipients' && /duplicate key/i.test(error.message) && list.find(y => y.id !== x.id && y.name.toLowerCase() === v.toLowerCase());
+  if (same && confirm(`«${same.name}» уже есть. Объединить с ним «${x.name}»? Все выдачи перейдут к «${same.name}», разделить обратно будет нельзя.`)) {
+    try { must(await sb.rpc('hs_recipient_merge', { p_from: x.id, p_to: same.id })); toast('Объединено'); load(); return; } catch (z) { toast(errText(z)); }
+  } else if (!same) toast(errText(error));
+  e.target.value = x[f];
+};
+$('#ls').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const x = list.find(y => y.id === +b.closest('.set').dataset.id);
+  try { must(await sb.from('hs_' + tbl()).update({ archived: !x.archived }).eq('id', x.id)); toast(x.archived ? 'Возвращено' : 'Скрыто'); load(); } catch (z) { toast(errText(z)); }
+};
+seg($('#tb'), v => { tab = v; load(); });
+page('Справочники', 'admin', load);
+</script>
+<script src="pwa.js"></script>
+</body></html>

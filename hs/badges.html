@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Бейджи QR — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"><style>
+.bt{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0 1rem}
+.bt .mini,.bt .go{width:auto;margin:0;padding:0 1rem;min-height:2.75rem}
+.rw{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:.7rem .8rem;margin-top:.5rem;border:1px solid var(--ln,#d5e1e4);border-radius:.5rem;background:#fff}
+.rw .nm{flex:1 1 10rem;min-width:0}.rw .ac{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+@media(max-width:639px){.rw .ac{flex:1 0 100%}.rw .ac .mini{flex:1 1 auto}}.rw .nm b{display:block;overflow-wrap:anywhere}.rw .nm small{color:#566}
+.rw input[type=checkbox]{width:1.4rem;height:1.4rem;flex:none}
+.rw .st{font-size:.75rem;font-weight:800;padding:.2rem .5rem;border-radius:99px;background:#eef3f4;color:#566;white-space:nowrap}
+.rw .st.ok{background:#e3f6ea;color:#176b3a}
+.rw .mini{width:auto;min-height:2.5rem;margin:0;padding:0 .8rem;white-space:nowrap}
+#sheet{display:none}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{margin:0!important;padding:0!important;background:#fff!important;width:auto!important;min-height:0!important}
+  body>*:not(#sheet){display:none!important}
+  #sheet{display:block!important}
+  /* 9 бейджей на лист: каждая страница отдельный блок 180x270 мм, сдвигов между страницами нет */
+  .bpg{display:grid;grid-template-columns:repeat(3,60mm);grid-auto-rows:90mm;width:180mm;height:270mm;margin:0 auto;break-after:page;page-break-after:always;overflow:hidden}
+  .bpg:last-child{break-after:auto;page-break-after:auto}
+  .bcell{width:60mm;height:90mm;padding:1mm;box-sizing:border-box}
+  .bdg{width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;overflow:hidden;position:relative;
+    background:#fff;border:.25mm solid #9fc3ca;border-radius:3.5mm;color:#002f3e;font-family:Manrope,Arial,sans-serif}
+  .bdg>*{flex:none}
+  .bdg .b-top{margin-top:4mm;height:9mm;display:flex;align-items:center;justify-content:center}
+  .bdg .b-top img{height:9mm;width:auto;display:block}
+  .bdg .b-tag{margin-top:2.2mm;display:flex;align-items:center;gap:1.6mm;font:800 2.2mm/1 Manrope,Arial,sans-serif;letter-spacing:.3mm;text-transform:uppercase;color:#0097a8}
+  .bdg .b-tag::before,.bdg .b-tag::after{content:"";width:6mm;height:.3mm;background:#9fd3da}
+  .bdg .b-qf{margin-top:2.4mm;width:40mm;height:40mm;box-sizing:border-box;padding:3mm;background:#fff;border:.35mm solid #0097a8;border-radius:3mm}
+  .bdg .b-qf img{display:block;width:100%;height:100%}
+  .bdg .b-nm{margin-top:3mm;padding:0 3mm;max-height:12.5mm;overflow:hidden;text-align:center;font-weight:800;line-height:1.12;overflow-wrap:anywhere;text-wrap:balance}
+  .bdg .b-lg{margin-top:1.3mm;padding:.7mm 2.4mm;border-radius:99mm;background:#e8f3f3;font:700 2.6mm/1.1 Manrope,Arial,sans-serif;color:#4f6f79;max-width:52mm;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bdg .b-ft{margin-top:auto;width:100%;height:6.5mm;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#00808e,#0097a8);color:#fff;font:700 2.2mm/1 Manrope,Arial,sans-serif;letter-spacing:.15mm}
+}
+</style></head>
+<body><main class="mid"><div class="top"><h1>Бейджи для входа по QR</h1></div>
+<p class="hint">Бейдж заменяет логин и пароль. Новый QR отключает старый. Бейджи прачечной в HS не работают. Суперадмин входит только по паролю.</p>
+<div class="bt" style="border:0"><button class="mini" id="mk" type="button">Создать всем, у кого нет</button><button class="mini" id="all" type="button">Выбрать всех</button><button class="mini btn p" id="pr" type="button">Печать выбранных</button></div>
+<div id="ls"></div></main><div id="sheet" aria-hidden="true"></div>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="badge-share.js"></script>
+<script>
+let people = [], badges = {}; const picked = new Set();
+async function load() {
+  const [a, b] = await Promise.all([sb.rpc('hs_list_accounts'), sb.from('hs_badges').select('*')]);
+  people = must(a).filter(u => u.role !== 'superadmin').map(u => ({ ...u, name: u.full_name || u.login })); badges = {}; must(b).forEach(x => badges[x.user_id] = x);
+  [...picked].forEach(id => { if (!badges[id]) picked.delete(id); }); draw();
+}
+const draw = () => { $('#ls').innerHTML = people.map(p => { const b = badges[p.id];
+  return `<div class="rw" data-id="${p.id}"><input type="checkbox" ${b ? '' : 'disabled'} ${picked.has(p.id) ? 'checked' : ''} aria-label="Выбрать: ${esc(p.name)}"><div class="nm"><b>${esc(p.name)}</b><small>${esc(p.login)} · ${ROLE[p.role]}</small></div>
+    <div class="ac"><span class="st ${b ? 'ok' : ''}">${b ? 'QR есть' : 'нет QR'}</span><button class="mini" data-a="new" type="button">${b ? 'Новый QR' : 'Создать QR'}</button>${b ? '<button class="mini" data-a="show" type="button">Показать</button><button class="mini" data-a="rev" type="button">Отозвать</button>' : ''}</div></div>`; }).join('') || '<p class="hint">Сначала создайте сотрудников.</p>'; };
+$('#ls').onchange = e => { const id = e.target.closest('.rw').dataset.id; e.target.checked ? picked.add(id) : picked.delete(id); };
+$('#ls').onclick = async e => { const a = e.target.dataset.a; if (!a) return; const p = people.find(x => x.id === e.target.closest('.rw').dataset.id);
+  try {
+    if (a === 'show') { BadgeShare.show({ id: p.id, name: p.name, login: p.login, level: p.role === 'admin' ? 'admin' : '' }, load); return; }
+    if (a === 'new') { if (badges[p.id] && !confirm('Старый бейдж перестанет работать. Создать новый?')) return; must(await sb.from('hs_badges').upsert({ user_id: p.id, code: BadgeShare.newCode(), created_at: new Date().toISOString(), last_used_at: null })); toast('QR создан'); }
+    if (a === 'rev') { if (!confirm('Отозвать QR? Бейдж перестанет работать.')) return; must(await sb.from('hs_badges').delete().eq('user_id', p.id)); toast('QR отозван'); }
+    await load();
+  } catch (x) { toast(errText(x)); } };
+$('#all').onclick = () => { people.forEach(p => badges[p.id] && picked.add(p.id)); draw(); };
+$('#mk').onclick = async () => { const t = people.filter(p => !badges[p.id]); if (!t.length) { toast('У всех уже есть QR'); return; }
+  try { must(await sb.from('hs_badges').insert(t.map(p => ({ user_id: p.id, code: BadgeShare.newCode() })))); toast('Создано: ' + t.length); await load(); } catch (x) { toast(errText(x)); } };
+const nameMm = t => t.length <= 14 ? 5.4 : t.length <= 22 ? 4.6 : t.length <= 30 ? 4 : 3.5;
+const badgeHtml = (p, qr) => { const nm = p.name;
+  return `<div class="bcell"><div class="bdg"><div class="b-top"><img src="euss-logo.png" alt=""></div><div class="b-tag">HS · вход по QR</div>
+    <div class="b-qf"><img src="${qr}" alt=""></div><div class="b-nm" style="font-size:${nameMm(nm)}mm">${esc(nm)}</div><div class="b-lg">${esc(p.login)}</div>
+    <div class="b-ft">Поднесите к камере на экране входа</div></div></div>`; };
+$('#pr').onclick = async () => {
+  const s = people.filter(p => picked.has(p.id) && badges[p.id]); if (!s.length) { toast('Отметьте сотрудников галочкой'); return; }
+  const c = s.map(p => badgeHtml(p, BadgeShare.qrSvg('euss-badge:' + badges[p.id].code))), pg = []; for (let i = 0; i < c.length; i += 9) pg.push(`<div class="bpg">${c.slice(i, i + 9).join('')}</div>`);
+  $('#sheet').innerHTML = pg.join(''); await Promise.all([...document.querySelectorAll('#sheet img')].map(i => i.decode().catch(() => {}))); print();
+};
+page('Бейджи QR', 'super', load);
+</script>
+<script src="pwa.js"></script>
+</body></html>

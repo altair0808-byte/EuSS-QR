@@ -1,0 +1,50 @@
+/* дополнения HS к общему стилю EuSS */
+.hsb{padding:.1rem .45rem;border-radius:.35rem;background:var(--ink);color:#fff;font-size:.75rem;font-weight:800;letter-spacing:.03em}
+main.mid{max-width:860px}
+.lw{max-width:24rem;margin:10vh auto 0;padding:0 1rem}
+.lw .box{padding:1.5rem}.lw img{display:block;height:2.5rem;margin:0 auto .75rem}.lw h1{text-align:center;font-size:1.25rem}
+.lw .hint{text-align:center;margin:.35rem 0 0}
+.lrow{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1rem}.lrow button{min-height:3rem;font-size:1rem}
+.tiles{display:grid;gap:.75rem;margin-top:1.25rem}
+@media(min-width:640px){.tiles{grid-template-columns:1fr 1fr}}
+.tile{display:flex;align-items:center;gap:.9rem;padding:1rem;border:1px solid var(--ln);border-radius:var(--r);background:var(--card);box-shadow:var(--sh)}
+.tile:hover{border-color:var(--ac)}.tile:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tile svg{flex:none;width:2.6rem;height:2.6rem;padding:.6rem;border-radius:.4rem;background:var(--tint);color:var(--ac-d)}
+.tile b{display:block}.tile small{color:var(--mut)}
+.tile.main{background:var(--ac-d);border-color:var(--ac-d);color:#fff}.tile.main small{color:#fff}.tile.main svg{background:rgb(255 255 255/.18);color:#fff}
+@media(min-width:640px){.tile.main{grid-column:1/-1}}
+.pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.25rem,1fr));gap:.4rem}
+.pl button{min-height:2.9rem;padding:0 .3rem;font-weight:700}
+.pl button.w{grid-column:span 2}
+.it{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .75rem;padding:.5rem .75rem;border-top:1px solid var(--ln)}
+.it:first-child{border-top:0}.it .n{font-weight:600;overflow-wrap:anywhere}.it .n small{margin-left:.35rem;color:var(--mut);font-weight:500}
+.it.has{background:var(--tint)}
+.q{display:grid;grid-template-columns:2.75rem 4.5rem 2.75rem;gap:.3rem}
+.q button{min-height:2.75rem;padding:0;font-size:1.3rem}.q input{margin:0;padding:0 .25rem;text-align:center;font-weight:700}
+.lst{padding:0;overflow:hidden}
+.sum{list-style:none;margin:1rem 0 0;padding:0}.sum li{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-top:1px solid var(--ln)}
+.f4{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}@media(min-width:760px){.f4{grid-template-columns:repeat(4,1fr)}}
+.f4 label{margin-top:0}
+.pvw{overflow:auto;max-height:75vh;padding:0}
+.pv{border-collapse:separate;border-spacing:0;font-size:.85rem;font-variant-numeric:tabular-nums}
+.pv th,.pv td{padding:.5rem .6rem;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
+.pv thead th{position:sticky;top:0;z-index:2;background:var(--soft);font-size:.75rem}
+.pv .s{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;font-weight:600;border-right:1px solid var(--ln);white-space:normal;min-width:8.5rem;max-width:14rem}
+.pv thead .s{z-index:3;background:var(--soft)}
+.pv .t{font-weight:800;background:#f2f9f9}.pv thead .t{background:var(--soft)}
+.pv .g th{position:static;text-align:left;background:var(--ink);color:#fff;font-size:.72rem;text-transform:uppercase;padding:.35rem .6rem}
+.pv .z{color:#a4b5ba}
+.pv small{color:var(--mut);font-weight:500}
+.box.bt{border-left:5px solid var(--ac)}.box.bt.off{border-left-color:var(--bad);background:var(--soft)}
+.bt .h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem}
+.bt li.x span{text-decoration:line-through;color:var(--mut)}
+.bt li button{min-height:2rem;padding:0 .6rem;font-size:.75rem}.bt li>span:first-child{flex:1}
+.set{display:grid;grid-template-columns:1fr 5.5rem auto;gap:.5rem;align-items:center;padding:.5rem .75rem;border-top:1px solid var(--ln)}
+.set.nu{grid-template-columns:1fr auto}.set:first-child{border-top:0}.set input{margin:0}.set.off input{color:var(--mut);text-decoration:line-through}
+.addf{display:grid;grid-template-columns:1fr 5.5rem auto;gap:.5rem;align-items:end}.addf.nu{grid-template-columns:1fr auto}.addf label{margin:0}.addf button{min-height:2.75rem}
+.seg button.on,.seg button.on:hover:not(:disabled){background:var(--ac-d);color:#fff}
+@media(max-width:480px){.hd .btn.s{padding:0 .6rem}.lg .sep{display:none}}
+@media(max-width:480px){
+  .seg button{padding:0 .3rem;font-size:.74rem}
+  .set:not(.nu){grid-template-columns:1fr auto}.set:not(.nu) [data-f=name]{grid-column:1/-1}
+}

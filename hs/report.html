@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Анализ — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="wide"><div class="top"><h1>Анализ выдачи</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button></div>
+<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label></div>
+<div class="seg" id="by"><button type="button" data-v="place" class="on" aria-pressed="true">По объектам</button><button type="button" data-v="recipient" aria-pressed="false">По получателям</button><button type="button" data-v="day" aria-pressed="false">По дням</button></div>
+<div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pivot.js"></script><script src="xlsx-writer.js"></script>
+<script>
+const SHOW_CANCELLED = false; let by = "place";
+// ---- период и фильтры ----
+let REF = { items: [], places: [], recipients: [] }, rows = [], seq = 0;
+function preset(v) {
+  const t = isoDay(), m1 = t.slice(0, 8) + '01'; let a = t, b = t;
+  if (v === 'week') a = isoDay(-6);
+  if (v === 'month') a = m1;
+  if (v === 'prev') { b = new Date(Date.parse(m1) - 864e5).toISOString().slice(0, 10); a = b.slice(0, 8) + '01'; }
+  $('#d1').value = a; $('#d2').value = b;
+}
+async function refs() {
+  const [i, p, r] = await Promise.all(['items', 'places', 'recipients'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))));
+  REF = { items: i, places: p, recipients: r };
+  const o = (l, t) => `<option value="">${t}</option>` + l.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('#fp').innerHTML = o(p.slice().sort((a, b) => a.sort - b.sort || a.id - b.id), 'Все'); $('#fr').innerHTML = o(r.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')), 'Все');
+}
+async function load() {
+  const my = ++seq, a = $('#d1').value, b = $('#d2').value;
+  if (!a || !b || a > b) { rows = []; $('#res').innerHTML = '<p class="err">Проверьте даты: начало периода должно быть не позже конца.</p>'; return; }
+  $('#res').innerHTML = '<p class="hint">Загрузка…</p>';
+  try {
+    const r = await fetchAll(() => { let s = sb.from('hs_issues').select('*').gte('day', a).lte('day', b); if (!SHOW_CANCELLED) s = s.is('cancelled_at', null); return s; });
+    if (my !== seq) return; rows = r; draw();
+  } catch (e) { if (my === seq) { rows = []; $('#res').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; } }
+}
+const picked = () => rows.filter(r => (!$('#fp').value || r.place_id === +$('#fp').value) && (!$('#fr').value || r.recipient_id === +$('#fr').value));
+const nm = (t, id) => (REF[t].find(x => x.id === id) || {}).name || '–';
+seg($('#pr'), v => { preset(v); load(); });
+$('#d1').onchange = $('#d2').onchange = () => { document.querySelectorAll('#pr button').forEach(b => b.classList.remove('on')); load(); };
+$('#fp').onchange = $('#fr').onchange = () => draw();
+
+const BY = { place: 'По объектам', recipient: 'По получателям', day: 'По дням' };
+seg($('#by'), v => { by = v; draw(); });
+function draw() {
+  const r = picked(), p = Pivot.build(r, REF, by); $('#xl').disabled = !r.length;
+  if (!r.length) { $('#res').innerHTML = '<p class="hint" style="margin-top:.75rem">За этот период выдач нет.</p>'; return; }
+  const u = k => new Set(r.map(x => x[k])).size;
+  $('#res').innerHTML = `<div class="kpi"><div><b>${u('batch')}</b><span>Выдач</span></div><div><b>${u('item_id')}</b><span>Разных позиций</span></div><div><b>${u('place_id')}</b><span>Объектов</span></div><div><b>${u('recipient_id')}</b><span>Получателей</span></div></div>
+    <div class="box pvw" tabindex="0" role="region" aria-label="Сводная таблица"><table class="pv"><thead><tr><th class="s">Позиция</th><th class="t">Всего</th>${p.head.map(h => `<th>${esc(h.name)}</th>`).join('')}</tr></thead><tbody>` +
+    p.groups.map(g => `<tr class="g"><th colspan="${p.head.length + 2}">${KIND[g.kind]}</th></tr>` + g.items.map(i => `<tr><th class="s">${esc(i.name)}</th><td class="t">${Num.fmt(i.total)} <small>${esc(i.unit)}</small></td>${i.vals.map(v => v ? `<td>${Num.fmt(v)}</td>` : '<td class="z">·</td>').join('')}</tr>`).join('')).join('') + '</tbody></table></div>';
+}
+$('#xl').onclick = () => {
+  const r = picked(), per = ruDay($('#d1').value) + '–' + ruDay($('#d2').value), wb = new XlsxWriter.Workbook({ title: 'EuSS HS: выдача ' + per, creator: 'EuSS HS' });
+  const flt = [$('#fp').value && 'объект ' + nm('places', +$('#fp').value), $('#fr').value && 'получатель ' + nm('recipients', +$('#fr').value)].filter(Boolean).join(', ');
+  const H = wb.style({ font: { b: 1, sz: 14 } }), T = wb.style({ font: { b: 1, color: 'FFFFFF' }, fill: '00808E', align: { h: 'center', v: 'center', wrap: 1 }, border: 'thin' }), G = wb.style({ font: { b: 1 }, fill: 'D7F0EE', border: 'thin' }), C = wb.style({ border: 'thin' }), B = wb.style({ font: { b: 1 }, border: 'thin' });
+  Object.keys(BY).forEach(k => {
+    const p = Pivot.build(r, REF, k), ws = wb.addSheet(BY[k], { widths: [30, 8, 10, ...p.head.map(() => k === 'recipient' ? 16 : 9)], freeze: { row: 3, col: 3 } });
+    ws.set(1, 1, 'Выдача со склада HS, ' + per + (flt ? ', ' + flt : ''), H); ['Позиция', 'Ед.', 'Всего', ...p.head.map(h => h.name)].forEach((t, c) => ws.set(3, c + 1, t, T));
+    let n = 4; p.groups.forEach(g => { ws.set(n, 1, KIND[g.kind], G); ws.fill(n, 1, n, p.head.length + 3, G); n++; g.items.forEach(i => { ws.set(n, 1, i.name, C); ws.set(n, 2, i.unit, C); ws.set(n, 3, i.total, B); i.vals.forEach((v, c) => ws.set(n, c + 4, v || null, C)); n++; }); });
+  });
+  const js = wb.addSheet('Журнал', { widths: [12, 28, 14, 13, 28, 10, 8, 24], freeze: { row: 1 }, filter: 'A1:H' + (r.length + 1) });
+  ['Дата', 'Кому', 'Объект', 'Раздел', 'Позиция', 'Кол-во', 'Ед.', 'Выдал'].forEach((t, c) => js.set(1, c + 1, t, T));
+  r.slice().sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id).forEach((x, n) => { const i = REF.items.find(y => y.id === x.item_id); [ruDay(x.day), nm('recipients', x.recipient_id), nm('places', x.place_id), KIND[i.kind], i.name, Number(x.qty), i.unit, x.user_name].forEach((v, c) => js.set(n + 2, c + 1, v, C)); });
+  wb.download('HS-выдача-' + $('#d1').value + '_' + $('#d2').value + '.xlsx');
+};
+page('Анализ', 'admin', async () => { preset('month'); await refs(); await load(); });
+</script>
+<script src="pwa.js"></script>
+</body></html>
