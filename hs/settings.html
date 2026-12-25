@@ -7,43 +7,72 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
 <body><main class="mid"><div class="top"><h1>Справочники</h1></div>
-<div class="seg" id="tb"><button type="button" data-v="inv" class="on" aria-pressed="true">Инвентарь</button><button type="button" data-v="chem" aria-pressed="false">Химикаты</button><button type="button" data-v="places" aria-pressed="false">Объекты</button><button type="button" data-v="recipients" aria-pressed="false">Получатели</button></div>
-<form class="box addf" id="af"><label>Добавить<input id="an" maxlength="80" required autocomplete="off"></label><label id="aul">Ед.<input id="au" maxlength="10" list="ul"></label><button class="btn p">Добавить</button></form>
-<datalist id="ul"><option value="шт"><option value="л"><option value="кг"><option value="пачка"><option value="рулон"><option value="пара"></datalist>
-<p class="hint">Название и единица сохраняются сразу после правки. Скрытое не предлагается при выдаче, но остаётся в журнале и анализе.</p>
+<div class="seg" id="tb"><button type="button" data-v="inv" class="on" aria-pressed="true">Инвентарь</button><button type="button" data-v="chem" aria-pressed="false">Химикаты</button><button type="button" data-v="cats" aria-pressed="false">Категории</button><button type="button" data-v="places" aria-pressed="false">Объекты</button><button type="button" data-v="recipients" aria-pressed="false">Получатели</button></div>
+<form class="box addf" id="af"><label>Добавить<input id="an" maxlength="80" required autocomplete="off"></label><label id="aul"><span id="aut">Ед.</span><input id="au" maxlength="40"></label><label id="akl">Раздел<select id="ak"><option value="inv">Инвентарь</option><option value="chem">Химикаты</option></select></label><button class="btn p">Добавить</button></form>
+<datalist id="ul"><option value="шт"><option value="л"><option value="кг"><option value="пачка"><option value="рулон"><option value="пара"></datalist><datalist id="gl"></datalist>
+<p class="hint" id="tip"></p>
 <div class="box lst" id="ls"></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script>
 <script>
-let tab = 'inv', list = [];
+let tab = 'inv', list = [], cats = [];
 const isItem = () => tab === 'inv' || tab === 'chem', tbl = () => isItem() ? 'items' : tab;
+const TIP = { items: 'Нажмите на картинку, чтобы добавить фото или выбрать иконку. ', cats: 'Нажмите на иконку, чтобы выбрать другую. ', places: '', recipients: 'Сотрудники прачечной попадают сюда сами. Тёзкам допишите фамилию. Группа нужна для быстрого выбора, например «Подрядчики». ' };
 async function load() {
-  const t = tab; $('#aul').hidden = !isItem(); $('#af').classList.toggle('nu', !isItem()); $('#au').value = tab === 'chem' ? 'л' : 'шт';
+  const t = tab, rec = t === 'recipients'; $('#aul').hidden = !isItem() && !rec; $('#akl').hidden = t !== 'cats'; $('#af').className = 'box addf' + (t === 'places' ? ' nu' : isItem() ? '' : ' wd');
+  $('#aut').textContent = rec ? 'Группа' : 'Ед.'; $('#au').setAttribute('list', rec ? 'gl' : 'ul'); $('#au').value = rec ? '' : tab === 'chem' ? 'л' : 'шт';
+  $('#tip').textContent = TIP[tbl()] + 'Правки сохраняются сразу. Скрытое не предлагается при выдаче, но остаётся в журнале и анализе.';
   try {
-    const l = await fetchAll(() => { const s = sb.from('hs_' + tbl()).select('*'); return isItem() ? s.eq('kind', tab) : s; }); if (t !== tab) return;
-    list = l.sort((a, b) => a.archived - b.archived || (t === 'recipients' ? a.name.localeCompare(b.name, 'ru') : a.sort - b.sort || a.id - b.id)); draw();
+    const [l, c] = await Promise.all([fetchAll(() => { const s = sb.from('hs_' + tbl()).select('*'); return isItem() ? s.eq('kind', t) : s; }), fetchAll(() => sb.from('hs_cats').select('*'))]); if (t !== tab) return;
+    cats = c.sort((a, b) => a.sort - b.sort || a.id - b.id);
+    list = l.sort((a, b) => a.archived - b.archived || (rec ? a.name.localeCompare(b.name, 'ru') : t === 'cats' ? (a.kind < b.kind) - (a.kind > b.kind) || a.sort - b.sort || a.id - b.id : a.sort - b.sort || a.id - b.id));
+    if (rec) $('#gl').innerHTML = [...new Set(list.map(x => x.grp).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('');
+    draw(); if (isItem()) Photos.load(list).catch(e => toast(errText(e)));
   } catch (e) { $('#ls').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; }
 }
-const draw = () => { $('#ls').innerHTML = list.map(x => `<div class="set${isItem() ? '' : ' nu'}${x.archived ? ' off' : ''}" data-id="${x.id}"><input data-f="name" maxlength="80" value="${esc(x.name)}" aria-label="Название">${isItem() ? `<input data-f="unit" maxlength="10" list="ul" value="${esc(x.unit)}" aria-label="Единица: ${esc(x.name)}">` : ''}<button type="button" class="mini">${x.archived ? 'Вернуть' : 'Скрыть'}</button></div>`).join('') || '<p class="hint" style="padding:0 1rem">Пока пусто</p>'; };
+const catSel = x => `<select data-f="cat_id" aria-label="Категория: ${esc(x.name)}"><option value="">Без категории</option>${cats.filter(c => c.kind === x.kind && (!c.archived || c.id === x.cat_id)).map(c => `<option value="${c.id}"${c.id === x.cat_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+const draw = () => { const t = tbl();
+  $('#ls').innerHTML = list.map(x => `<div class="set${{ items: ' ph', cats: ' ct', places: ' nu', recipients: ' rc' }[t]}${x.archived ? ' off' : ''}" data-id="${x.id}">${t === 'items' ? `<button type="button" class="pb" data-a="pic" aria-label="Фото и иконка: ${esc(x.name)}">${pic(x, cats)}</button>` : t === 'cats' ? `<button type="button" class="pb" data-a="pic" aria-label="Иконка: ${esc(x.name)}"><span class="pic">${iconSvg(x.icon)}</span></button>` : ''}<input data-f="name" maxlength="80" value="${esc(x.name)}" aria-label="Название">${t === 'items' ? `<input data-f="unit" maxlength="10" list="ul" value="${esc(x.unit)}" aria-label="Единица: ${esc(x.name)}">${catSel(x)}` : t === 'recipients' ? `<input data-f="grp" maxlength="40" list="gl" value="${esc(x.grp)}" placeholder="Группа" aria-label="Группа: ${esc(x.name)}">` : t === 'cats' ? `<small class="knd">${KIND[x.kind]}</small>` : ''}<button type="button" class="mini" data-a="hide">${x.archived ? 'Вернуть' : 'Скрыть'}</button></div>`).join('') || '<p class="hint" style="padding:0 1rem">Пока пусто</p>'; Photos.paint($('#ls')); };
 $('#af').onsubmit = async e => {
-  e.preventDefault(); const name = $('#an').value.trim().replace(/\s+/g, ' '); if (!name) return;
-  const row = isItem() ? { kind: tab, name, unit: $('#au').value.trim() || 'шт' } : { name };
+  e.preventDefault(); const name = $('#an').value.trim().replace(/\s+/g, ' '), u = $('#au').value.trim(); if (!name) return;
+  const row = isItem() ? { kind: tab, name, unit: (u || 'шт').slice(0, 10) } : tab === 'cats' ? { name, kind: $('#ak').value, icon: $('#ak').value === 'chem' ? 'flask' : 'box' } : tab === 'recipients' ? { name, grp: u || null } : { name };
   try { must(await sb.from('hs_' + tbl()).insert(row)); $('#an').value = ''; toast('Добавлено'); load(); } catch (x) { toast(errText(x)); }
 };
 $('#ls').onchange = async e => {
-  const r = e.target.closest('.set'), x = list.find(y => y.id === +r.dataset.id), f = e.target.dataset.f, v = e.target.value.trim().replace(/\s+/g, ' ');
-  if (!v || v === x[f]) { e.target.value = x[f]; return; }
+  const r = e.target.closest('.set'), x = list.find(y => y.id === +r.dataset.id), f = e.target.dataset.f; let v = e.target.value.trim().replace(/\s+/g, ' ');
+  if (f === 'cat_id') v = v ? +v : null; else if (f === 'grp') v = v || null; else if (!v) { e.target.value = x[f]; return; }
+  if (v === x[f]) { e.target.value = x[f] ?? ''; return; }
   const { error } = await sb.from('hs_' + tbl()).update({ [f]: v }).eq('id', x.id);
-  if (!error) { x[f] = v; e.target.value = v; toast('Сохранено'); return; }
+  if (!error) { x[f] = v; e.target.value = v ?? ''; if (f === 'cat_id') { draw(); } toast('Сохранено'); return; }
   const same = tab === 'recipients' && /duplicate key/i.test(error.message) && list.find(y => y.id !== x.id && y.name.toLowerCase() === v.toLowerCase());
   if (same && confirm(`«${same.name}» уже есть. Объединить с ним «${x.name}»? Все выдачи перейдут к «${same.name}», разделить обратно будет нельзя.`)) {
     try { must(await sb.rpc('hs_recipient_merge', { p_from: x.id, p_to: same.id })); toast('Объединено'); load(); return; } catch (z) { toast(errText(z)); }
   } else if (!same) toast(errText(error));
-  e.target.value = x[f];
+  e.target.value = x[f] ?? '';
 };
+// окно с фото и иконкой
+function editPic(x) {
+  const item = isItem(), d = sheet(`<p class="eb">${item ? 'Фото и иконка' : 'Иконка категории'}</p><h2>${esc(x.name)}</h2>
+    ${item ? '<div class="phb"></div><div class="row" style="justify-content:center"><button type="button" class="btn p" id="phu">Загрузить фото</button><button type="button" class="danger" id="phd">Убрать фото</button></div><input type="file" id="phf" accept="image/*" hidden><p class="hint">Фото обрежется до квадрата. Без фото показывается иконка.</p>' : ''}
+    <h3>Иконка</h3><div class="ics">${item ? '<button type="button" data-i="" title="Как у категории" aria-label="Как у категории">Авто</button>' : ''}${Object.keys(ICONS).map(k => `<button type="button" data-i="${k}" title="${ICONS[k][0]}" aria-label="${ICONS[k][0]}">${iconSvg(k)}</button>`).join('')}</div>
+    <p class="err" role="alert"></p><button type="button" class="go" data-x>Готово</button>`, 'Фото и иконка: ' + x.name);
+  const err = d.querySelector('.err'), show = () => {
+    d.querySelectorAll('[data-i]').forEach(b => { const on = b.dataset.i === (x.icon || ''); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (item) { d.querySelector('.phb').innerHTML = pic(x, cats); $('#phd').hidden = !x.photo_at; $('#phu').textContent = x.photo_at ? 'Заменить фото' : 'Загрузить фото'; Photos.paint(d); } draw(); };
+  const run = async f => { err.textContent = ''; const bs = d.querySelectorAll('button'); bs.forEach(b => b.disabled = true); try { await f(); show(); } catch (z) { err.textContent = errText(z); } bs.forEach(b => b.disabled = false); };
+  d.querySelector('.ics').onclick = e => { const b = e.target.closest('button'); if (b) run(async () => { const icon = b.dataset.i || null; must(await sb.from('hs_' + tbl()).update({ icon }).eq('id', x.id)); x.icon = icon; }); };
+  if (item) {
+    const again = async () => { x.photo_at = must(await sb.from('hs_items').select('photo_at').eq('id', x.id).single()).photo_at; Photos.forget(x.id); await Photos.load([x]); };
+    $('#phu').onclick = () => $('#phf').click();
+    $('#phf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) run(async () => { must(await sb.from('hs_photos').upsert({ item_id: x.id, data: await Photos.shrink(f) })); await again(); toast('Фото сохранено'); }); };
+    $('#phd').onclick = () => run(async () => { must(await sb.from('hs_photos').delete().eq('item_id', x.id)); await again(); });
+  }
+  show();
+}
 $('#ls').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const x = list.find(y => y.id === +b.closest('.set').dataset.id);
+  if (b.dataset.a === 'pic') { editPic(x); return; }
   try { must(await sb.from('hs_' + tbl()).update({ archived: !x.archived }).eq('id', x.id)); toast(x.archived ? 'Возвращено' : 'Скрыто'); load(); } catch (z) { toast(errText(z)); }
 };
 seg($('#tb'), v => { tab = v; load(); });

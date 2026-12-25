@@ -102,3 +102,14 @@ function idle() {
 }
 // переключатель из кнопок
 function seg(el, cb) { el.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...el.querySelectorAll('button')].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); cb(b.dataset.v); }; }
+
+// окно поверх страницы: Esc и щелчок мимо закрывают. Возвращает элемент, el.close() закрывает
+function sheet(html, label) {
+  const back = document.activeElement, d = document.createElement('div'); d.className = 'ov';
+  d.innerHTML = `<div class="pn" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
+  d.close = () => { d.remove(); if (back && back.isConnected) back.focus(); };
+  d.onkeydown = e => { if (e.key === 'Escape') d.close(); }; d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); };
+  document.body.append(d); return d;
+}
+const trackUrl = (t, id) => 'track.html?t=' + t + '&id=' + encodeURIComponent(id);
+const placeName = n => /^\d+$/.test(n) ? 'Объект ' + n : n;

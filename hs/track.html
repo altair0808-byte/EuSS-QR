@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>История — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="wide"><div class="hh" id="hh"></div>
+<div class="seg" id="pr"><button type="button" data-v="30">30 дней</button><button type="button" data-v="year">Этот год</button><button type="button" data-v="all" class="on" aria-pressed="true">Всё время</button></div>
+<div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="stats.js"></script><script src="xlsx-writer.js"></script>
+<script>
+// Вся история одной позиции, получателя, объекта или сотрудника, который выдавал
+const T = q.get('t'), ID = q.get('id') || '', COL = { item: 'item_id', recipient: 'recipient_id', place: 'place_id', user: 'user_name' }[T];
+let REF, all = [], per = 'all', limit = 100, title = '', item = null;
+const find = (t, id) => REF[t].find(x => x.id === id) || { name: '–', unit: '', kind: 'inv' };
+const inPer = r => per === 'all' || r.day >= (per === '30' ? isoDay(-29) : isoDay().slice(0, 5) + '01-01');
+const stamp = ts => ruDay(new Date(Date.parse(ts) + 5 * 36e5).toISOString()) + ' ' + ruTime(ts);
+function draw() {
+  const every = all.filter(inPer), r = every.filter(x => !x.cancelled_at), iss = v => Stats.plural(v, 'выдача', 'выдачи', 'выдач'), qn = v => Num.fmt(v) + ' ' + item.unit; $('#xl').disabled = !every.length;
+  if (!every.length) { $('#res').innerHTML = '<p class="hint" style="margin-top:.75rem">Выдач за это время нет.</p>'; return; }
+  const n = k => new Set(r.map(x => x[k])).size, sum = l => l.reduce((a, x) => Num.clean(a + Number(x.qty)), 0), last = r.reduce((a, x) => x.day > a ? x.day : a, '');
+  $('#res').innerHTML = `<div class="kpi">${item ? `<div><b>${esc(qn(sum(r)))}</b><span>Выдано</span></div>` : `<div><b>${n('item_id')}</b><span>Разных позиций</span></div>`}<div><b>${n('batch')}</b><span>Выдач</span></div><div><b>${T === 'recipient' ? n('place_id') : n('recipient_id')}</b><span>${T === 'recipient' ? 'Объектов' : 'Получателей'}</span></div><div><b>${last ? ruDay(last) : '–'}</b><span>Последняя выдача</span></div></div>
+    <div class="box" id="c0"></div><div class="two"><div class="box" id="c1"></div><div class="box" id="c2"></div></div>
+    <h3>История</h3><div class="box pvw ht"><table class="pv"><thead><tr><th>Дата</th>${item ? '' : '<th>Позиция</th>'}<th>Кол-во</th>${T === 'recipient' ? '' : '<th>Кому</th>'}${T === 'place' ? '' : '<th>Объект</th>'}<th>Выдал</th><th>Записано</th><th>Отмена</th></tr></thead><tbody>${every.slice(0, limit).map(x => { const i = find('items', x.item_id), c = x.cancelled_at ? ' class="x"' : '';
+      return `<tr><td>${ruDay(x.day)}</td>${item ? '' : `<td${c}><a class="ln" href="${trackUrl('item', x.item_id)}">${esc(i.name)}</a></td>`}<td${c}><b>${Num.fmt(x.qty)}</b> ${esc(i.unit)}</td>${T === 'recipient' ? '' : `<td><a class="ln" href="${trackUrl('recipient', x.recipient_id)}">${esc(find('recipients', x.recipient_id).name)}</a></td>`}${T === 'place' ? '' : `<td><a class="ln" href="${trackUrl('place', x.place_id)}">${esc(find('places', x.place_id).name)}</a></td>`}<td>${esc(x.user_name)}</td><td>${stamp(x.created_at)}</td><td>${x.cancelled_at ? esc(x.cancelled_by) + ', ' + stamp(x.cancelled_at) : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    ${every.length > limit ? `<button type="button" id="more" style="margin:1rem auto;display:flex">Показать ещё, всего ${every.length}</button>` : ''}`;
+  if ($('#more')) $('#more').onclick = () => { limit += 200; draw(); };
+  const a = per === '30' ? isoDay(-29) : per === 'year' ? isoDay().slice(0, 5) + '01-01' : every.reduce((m, x) => x.day < m ? x.day : m, isoDay());
+  const s = Stats.series(r, a, isoDay(), item ? sum : l => new Set(l.map(x => x.batch)).size);
+  Stats.columns($('#c0'), s, (item ? 'Сколько выдано' : 'Выдачи') + (s.months ? ' по месяцам' : ' по дням'), item ? qn : iss);
+  const by = (k, f, w) => Stats.group(r, x => x[k]).sort((x, y) => w ? y.qty - x.qty : y.times - x.times || y.lines - x.lines).map(f);
+  const rcp = g => { const m = find('recipients', g.key).name; return { name: m, v: item ? g.qty : g.times, label: item ? `${esc(qn(g.qty))} <small>· ${Stats.times(g.times)}</small>` : iss(g.times), href: trackUrl('recipient', g.key), pic: avatar(m) }; };
+  const plc = g => ({ name: placeName(find('places', g.key).name), v: item ? g.qty : g.times, label: item ? `${esc(qn(g.qty))} <small>· ${Stats.times(g.times)}</small>` : iss(g.times), href: trackUrl('place', g.key) });
+  const itm = g => { const i = find('items', g.key); return { name: i.name, v: g.times, label: `${Num.fmt(g.qty)} ${esc(i.unit)} <small>· ${Stats.times(g.times)}</small>`, href: trackUrl('item', g.key), pic: pic(i, REF.cats) }; };
+  if (item) { Stats.bars($('#c1'), 'Кто получил', by('recipient_id', rcp, 1)); Stats.bars($('#c2'), 'На какие объекты', by('place_id', plc, 1)); }
+  else { Stats.bars($('#c1'), T === 'recipient' ? 'Что получал' : 'Что выдано', by('item_id', itm)); if (T === 'recipient') Stats.bars($('#c2'), 'Для каких объектов', by('place_id', plc)); else Stats.bars($('#c2'), 'Кому', by('recipient_id', rcp)); }
+}
+seg($('#pr'), v => { per = v; limit = 100; if (REF) draw(); });
+$('#xl').onclick = () => {
+  const l = all.filter(inPer), wb = new XlsxWriter.Workbook({ title: 'EuSS HS: ' + title, creator: 'EuSS HS' }), S = wb.style({ font: { b: 1, color: 'FFFFFF' }, fill: '00808E', border: 'thin' }), C = wb.style({ border: 'thin' });
+  const ws = wb.addSheet('История', { widths: [12, 28, 10, 8, 28, 14, 24, 18, 34], freeze: { row: 1 }, filter: 'A1:I' + (l.length + 1) });
+  ['Дата', 'Позиция', 'Кол-во', 'Ед.', 'Кому', 'Объект', 'Выдал', 'Записано', 'Отмена'].forEach((t, c) => ws.set(1, c + 1, t, S));
+  l.forEach((x, n) => { const i = find('items', x.item_id); [ruDay(x.day), i.name, Number(x.qty), i.unit, find('recipients', x.recipient_id).name, find('places', x.place_id).name, x.user_name, stamp(x.created_at), x.cancelled_at ? x.cancelled_by + ', ' + stamp(x.cancelled_at) : ''].forEach((v, c) => ws.set(n + 2, c + 1, v, C)); });
+  wb.download('HS-история-' + title.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.xlsx');
+};
+page('История', 'admin', async () => {
+  const id = T === 'user' ? ID : Number(ID); if (!COL || !ID || (T !== 'user' && !Number.isInteger(id))) throw new Error('Не понятно, чью историю показать. Откройте её из анализа или журнала.');
+  const [i, p, r, c, h] = await Promise.all([...['items', 'places', 'recipients', 'cats'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))), fetchAll(() => sb.from('hs_issues').select('*').eq(COL, id))]);
+  REF = { items: i, places: p, recipients: r, cats: c }; all = h.sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id);
+  const o = T === 'user' ? { name: ID } : REF[T + 's'].find(x => x.id === id); if (!o) throw new Error('Такой записи нет в справочнике.');
+  title = o.name; if (T === 'item') item = o;
+  const sub = item ? KIND[o.kind] + ((c.find(x => x.id === o.cat_id) || {}).name ? ', ' + c.find(x => x.id === o.cat_id).name : '') : T === 'recipient' ? 'Получатель' + (o.grp ? ', ' + o.grp : '') : T === 'place' ? 'Объект' : 'Выдавал со склада';
+  $('#hh').innerHTML = `${item ? pic(o, c) : T === 'place' ? '' : avatar(o.name)}<div><p class="eb">${esc(sub)}</p><h1>${esc(T === 'place' ? placeName(o.name) : o.name)}</h1></div>`;
+  draw(); Photos.load(i).catch(() => {});
+});
+</script>
+<script src="pwa.js"></script>
+</body></html>

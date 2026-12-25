@@ -15,8 +15,10 @@ const Pivot = (() => {
       const src = by === 'place' ? ref.places : ref.recipients;
       head = src.filter(x => cols.has(x.id)).slice().sort((a, b) => by === 'place' ? a.sort - b.sort || a.id - b.id : a.name.localeCompare(b.name, 'ru')).map(x => ({ id: x.id, name: x.name }));
     }
-    const groups = ['inv', 'chem'].map(kind => ({
-      kind, items: ref.items.filter(i => i.kind === kind && tot[i.id]).sort((a, b) => a.sort - b.sort || a.id - b.id)
+    const cats = (ref.cats || []).slice().sort((a, b) => (a.kind < b.kind) - (a.kind > b.kind) || a.sort - b.sort || a.id - b.id), known = new Set(cats.map(c => c.id));
+    const list = [...cats, { id: null, kind: 'inv', name: 'Без категории' }, { id: null, kind: 'chem', name: 'Без категории' }];
+    const groups = list.map(c => ({
+      kind: c.kind, name: c.name, items: ref.items.filter(i => i.kind === c.kind && (known.has(i.cat_id) ? i.cat_id : null) === c.id && tot[i.id]).sort((a, b) => a.sort - b.sort || a.id - b.id)
         .map(i => ({ id: i.id, name: i.name, unit: i.unit, total: tot[i.id], times: cnt[i.id], vals: head.map(h => cells[i.id][h.id] || 0) }))
     })).filter(g => g.items.length);
     return { head, groups };

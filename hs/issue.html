@@ -7,69 +7,106 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
 <body><main class="mid"><div class="top"><h1>Выдать со склада</h1></div>
-<div class="f4" style="grid-template-columns:1fr 1fr"><label>Дата<input id="day" type="date" required></label>
-<label>Кому<input id="rc" list="rcl" maxlength="80" placeholder="Фамилия Имя" autocomplete="off"></label></div><datalist id="rcl"></datalist>
+<h3>Кому</h3><button type="button" class="who" id="rcb"></button>
 <h3>Объект</h3><div class="pl" id="pl"></div>
+<label style="max-width:14rem">Дата<input id="day" type="date" required></label>
 <h3>Что выдаём</h3><div class="seg" id="kd" style="margin-top:0"><button type="button" data-v="inv" class="on" aria-pressed="true">Инвентарь</button><button type="button" data-v="chem" aria-pressed="false">Химикаты</button></div>
-<label>Поиск<input id="fs" type="search" placeholder="Название" autocomplete="off"></label>
-<div class="box lst" id="ls"></div>
+<div class="chips" id="ct" role="group" aria-label="Категория"></div>
+<label>Поиск<input id="fs" type="search" placeholder="Название, по всему складу" autocomplete="off"></label>
+<div class="cards" id="ls"></div>
 <div class="bar"><p class="err" id="er" role="alert"></p><button class="go" id="go" type="button" disabled>Выберите позиции</button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script>
 <script>
-let items = [], places = [], place = null, kind = 'inv', batch = crypto.randomUUID ? crypto.randomUUID() : null;
+let items = [], places = [], cats = [], people = [], place = null, kind = 'inv', cat = 0, who = '';
 const qty = new Map();   // item_id -> число
 const newBatch = () => { const a = crypto.getRandomValues(new Uint8Array(16)); a[6] = a[6] & 15 | 64; a[8] = a[8] & 63 | 128; const h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); };
-batch = batch || newBatch();
+let batch = newBatch();
+const OTHER = 'Другие';
+
+function drawWho() {
+  const p = people.find(x => x.name === who);
+  $('#rcb').innerHTML = who ? `${avatar(who)}<span>${esc(who)}<small>${p ? esc(p.grp || OTHER) : 'новый получатель'}</small></span><span class="mut">Изменить</span>` : '<span class="pic av" aria-hidden="true">?</span><span>Выбрать получателя<small>Сотрудники и другие получатели</small></span>';
+}
+// список получателей: группы, поиск, новый человек
+function pickWho() {
+  let g = ''; const groups = [...new Set(people.map(p => p.grp || OTHER))].sort((a, b) => (a === OTHER) - (b === OTHER) || a.localeCompare(b, 'ru'));
+  const d = sheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem"><h2>Кому выдаём</h2><button type="button" class="ghost" data-x>Закрыть</button></div>
+    <label>Поиск<input id="rs" type="search" maxlength="80" placeholder="Фамилия или имя" autocomplete="off"></label><div class="chips" id="rg"></div><div class="rcs" id="rl"></div>`, 'Кому выдаём');
+  d.querySelector('.pn').classList.add('big');
+  const draw = () => {
+    const s = $('#rs').value.trim().replace(/\s+/g, ' '), l = people.filter(p => (!g || (p.grp || OTHER) === g) && p.name.toLowerCase().includes(s.toLowerCase()));
+    $('#rg').innerHTML = groups.length > 1 ? ['', ...groups].map(x => `<button type="button" data-g="${esc(x)}" class="${x === g ? 'on' : ''}" aria-pressed="${x === g}">${esc(x || 'Все')}</button>`).join('') : '';
+    $('#rl').innerHTML = l.map(p => `<button type="button" data-n="${esc(p.name)}">${avatar(p.name)}<span>${esc(p.name)}<small>${esc(p.grp || OTHER)}</small></span></button>`).join('')
+      + (s && !people.some(p => p.name.toLowerCase() === s.toLowerCase()) ? `<button type="button" data-n="${esc(s)}"><span class="pic av" aria-hidden="true">+</span><span>Добавить «${esc(s)}»<small>Нет в списке, появится после выдачи</small></span></button>` : '') || '<p class="hint">Список пуст. Впишите имя в поиск, чтобы добавить.</p>';
+  };
+  $('#rs').oninput = draw; $('#rg').onclick = e => { const b = e.target.closest('button'); if (b) { g = b.dataset.g; draw(); } };
+  $('#rl').onclick = e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.n; drawWho(); $('#er').textContent = ''; d.close(); };
+  draw(); $('#rs').focus();
+}
+$('#rcb').onclick = pickWho;
 
 function drawPlaces() {
   $('#pl').innerHTML = places.map(p => `<button type="button" data-id="${p.id}" class="${p.name.length > 4 ? 'w' : ''}${p.id === place ? ' on' : ''}" aria-pressed="${p.id === place}">${esc(p.name)}</button>`).join('');
 }
+const catName = id => (cats.find(c => c.id === id) || {}).name || 'Без категории';
+function drawCats() {
+  const used = cats.filter(c => c.kind === kind && items.some(i => i.cat_id === c.id));
+  const cnt = id => { const n = items.filter(i => i.kind === kind && (!id || i.cat_id === id) && qty.has(i.id)).length; return n ? ' · ' + n : ''; };
+  $('#ct').innerHTML = used.length ? `<button type="button" data-c="0" class="${cat ? '' : 'on'}" aria-pressed="${!cat}">Все${cnt(0)}</button>` + used.map(c => `<button type="button" data-c="${c.id}" class="${c.id === cat ? 'on' : ''}" aria-pressed="${c.id === cat}">${iconSvg(c.icon)}${esc(c.name)}${cnt(c.id)}</button>`).join('') : '';
+}
+const card = i => { const v = qty.get(i.id);
+  return `<div class="it${v ? ' has' : ''}" data-id="${i.id}">${pic(i, cats)}<span class="n">${esc(i.name)}<small>${esc(i.unit)}</small></span>
+    <span class="q"><button type="button" data-d="-1" aria-label="Меньше: ${esc(i.name)}">−</button><input inputmode="decimal" value="${v ? Num.fmt(v) : ''}" placeholder="0" aria-label="Количество: ${esc(i.name)}"><button type="button" data-d="1" aria-label="Больше: ${esc(i.name)}">+</button></span></div>`; };
 function drawItems() {
-  const s = $('#fs').value.trim().toLowerCase(), l = items.filter(i => i.kind === kind && i.name.toLowerCase().includes(s));
-  $('#ls').innerHTML = l.map(i => { const v = qty.get(i.id);
-    return `<div class="it${v ? ' has' : ''}" data-id="${i.id}"><span class="n">${esc(i.name)}<small>${esc(i.unit)}</small></span>
-      <span class="q"><button type="button" data-d="-1" aria-label="Меньше: ${esc(i.name)}">−</button><input inputmode="decimal" value="${v ? Num.fmt(v) : ''}" placeholder="0" aria-label="Количество: ${esc(i.name)}"><button type="button" data-d="1" aria-label="Больше: ${esc(i.name)}">+</button></span></div>`; }).join('') || '<p class="hint" style="padding:0 1rem">Ничего не найдено</p>';
+  // поиск идёт по всему складу, без учёта выбранного раздела
+  const s = $('#fs').value.trim().toLowerCase(), l = items.filter(i => s ? i.name.toLowerCase().includes(s) : i.kind === kind && (!cat || i.cat_id === cat));
+  const order = [...cats.map(c => c.id), null], gs = order.map(id => [id, l.filter(i => (cats.some(c => c.id === i.cat_id) ? i.cat_id : null) === id)]).filter(x => x[1].length);
+  $('#ls').innerHTML = gs.map(([id, a]) => (!cat && gs.length > 1 ? `<h4>${iconSvg((cats.find(c => c.id === id) || {}).icon)}${esc(catName(id))}</h4>` : '') + a.map(card).join('')).join('') || '<p class="hint" style="grid-column:1/-1">Ничего не найдено</p>';
+  Photos.paint($('#ls'));
 }
 function bar() {
   const bad = [...qty.values()].some(v => !(v > 0 && v <= 100000)), n = qty.size;
   $('#go').disabled = !n || bad; $('#go').textContent = bad ? 'Проверьте количество' : n ? 'Проверить и выдать: позиций ' + n : 'Выберите позиции';
-  ['inv', 'chem'].forEach(k => { const c = items.filter(i => i.kind === k && qty.has(i.id)).length; $(`#kd [data-v=${k}]`).textContent = KIND[k] + (c ? ' · ' + c : ''); });
+  ['inv', 'chem'].forEach(k => { const c = items.filter(i => i.kind === k && qty.has(i.id)).length; $(`#kd [data-v=${k}]`).textContent = KIND[k] + (c ? ' · ' + c : ''); }); drawCats();
 }
 function setQty(row, v) { const id = +row.dataset.id; if (v === 0) qty.delete(id); else qty.set(id, v); row.classList.toggle('has', qty.has(id)); bar(); }
 
 $('#pl').onclick = e => { const b = e.target.closest('button'); if (b) { place = +b.dataset.id; drawPlaces(); } };
-$('#ls').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const r = b.closest('.it'), cur = qty.get(+r.dataset.id) || 0, v = Num.clean(Math.max(0, cur + +b.dataset.d)); r.querySelector('input').value = v ? Num.fmt(v) : ''; setQty(r, v); };
+$('#ct').onclick = e => { const b = e.target.closest('button'); if (b) { cat = +b.dataset.c; $('#fs').value = ''; drawCats(); drawItems(); } };
+$('#ls').onclick = e => { const b = e.target.closest('[data-d]'), r = e.target.closest('.it'); if (!r) return;
+  if (!b && !e.target.closest('.pic')) return;   // нажатие на картинку добавляет одну штуку
+  const cur = qty.get(+r.dataset.id) || 0, v = Num.clean(Math.max(0, cur + (b ? +b.dataset.d : 1))); r.querySelector('input').value = v ? Num.fmt(v) : ''; setQty(r, v); };
 $('#ls').oninput = e => { const t = e.target.value.trim(); setQty(e.target.closest('.it'), t === '' ? 0 : Num.parse(t)); };
 $('#fs').oninput = drawItems;
-seg($('#kd'), v => { kind = v; $('#fs').value = ''; drawItems(); });
+seg($('#kd'), v => { kind = v; cat = 0; $('#fs').value = ''; drawCats(); drawItems(); });
 
 $('#go').onclick = () => {
-  const day = $('#day').value, rc = $('#rc').value.trim().replace(/\s+/g, ' '), p = places.find(x => x.id === place);
-  const m = !day ? 'Укажите дату' : day > isoDay() ? 'Дата не может быть в будущем' : !rc ? 'Укажите, кому выдаёте' : !p ? 'Выберите объект' : '';
+  const day = $('#day').value, p = places.find(x => x.id === place);
+  const m = !who ? 'Выберите, кому выдаёте' : !p ? 'Выберите объект' : !day ? 'Укажите дату' : day > isoDay() ? 'Дата не может быть в будущем' : '';
   $('#er').textContent = m; if (m) return;
   const chosen = items.filter(i => qty.has(i.id)), d = document.createElement('div'); d.className = 'ov';
-  d.innerHTML = `<div class="pn" role="dialog" aria-modal="true" aria-labelledby="ct"><p class="eb">${ruDay(day)}</p><h2 id="ct">${esc(rc)}</h2><p class="hint">Объект: ${esc(p.name)}</p>
-    <ul class="sum">${chosen.map(i => `<li><span>${esc(i.name)}</span><b>${Num.fmt(qty.get(i.id))} ${esc(i.unit)}</b></li>`).join('')}</ul>
+  d.innerHTML = `<div class="pn" role="dialog" aria-modal="true" aria-labelledby="ttl"><p class="eb">${ruDay(day)}</p><h2 id="ttl">${esc(who)}</h2><p class="hint">Объект: ${esc(p.name)}</p>
+    <ul class="sum">${chosen.map(i => `<li>${pic(i, cats)}<span>${esc(i.name)}</span><b>${Num.fmt(qty.get(i.id))} ${esc(i.unit)}</b></li>`).join('')}</ul>
     <p class="err" role="alert"></p><button class="go" type="button">Выдать</button><button class="ghost" type="button" style="display:flex;margin:.5rem auto 0">Назад</button></div>`;
-  document.body.append(d);
+  document.body.append(d); Photos.paint(d);
   const go = d.querySelector('.go'), close = () => { d.remove(); $('#go').focus(); };
   d.querySelector('.ghost').onclick = close; d.onkeydown = e => { if (e.key === 'Escape' && !go.disabled) close(); }; go.focus();
   go.onclick = async () => {
     go.disabled = true; d.querySelector('.err').textContent = '';
     try {
-      const n = must(await sb.rpc('hs_issue_save', { p_batch: batch, p_day: day, p_place: place, p_recipient: rc, p_lines: chosen.map(i => ({ item_id: i.id, qty: qty.get(i.id) })) }));
-      batch = newBatch(); qty.clear(); place = null; $('#rc').value = ''; $('#fs').value = '';
-      drawPlaces(); drawItems(); bar(); d.remove(); scrollTo(0, 0); toast('Выдано, позиций: ' + n); recips().catch(() => {});
+      const n = must(await sb.rpc('hs_issue_save', { p_batch: batch, p_day: day, p_place: place, p_recipient: who, p_lines: chosen.map(i => ({ item_id: i.id, qty: qty.get(i.id) })) }));
+      batch = newBatch(); qty.clear(); place = null; who = ''; $('#fs').value = '';
+      drawWho(); drawPlaces(); drawItems(); bar(); d.remove(); scrollTo(0, 0); toast('Выдано, позиций: ' + n); recips().catch(() => {});
     } catch (e) { d.querySelector('.err').textContent = errText(e); go.disabled = false; }
   };
 };
-async function recips() { const r = await fetchAll(() => sb.from('hs_recipients').select('id,name').eq('archived', false)); $('#rcl').innerHTML = r.map(x => `<option value="${esc(x.name)}">`).join(''); }
+async function recips() { people = (await fetchAll(() => sb.from('hs_recipients').select('id,name,grp').eq('archived', false))).sort((a, b) => a.name.localeCompare(b.name, 'ru')); }
 page('Выдача', 'staff', async () => {
   $('#day').value = $('#day').max = isoDay();
-  const [i, p] = await Promise.all([sb.from('hs_items').select('*').eq('archived', false).order('kind', { ascending: false }).order('sort').order('id'), sb.from('hs_places').select('*').eq('archived', false).order('sort').order('id'), recips()]);
-  items = must(i); places = must(p); drawPlaces(); drawItems(); bar();
+  const [i, p, c] = await Promise.all([sb.from('hs_items').select('*').eq('archived', false).order('kind', { ascending: false }).order('sort').order('id'), sb.from('hs_places').select('*').eq('archived', false).order('sort').order('id'), sb.from('hs_cats').select('*').order('sort').order('id'), recips()]);
+  items = must(i); places = must(p); cats = must(c); drawWho(); drawPlaces(); drawItems(); bar(); Photos.load(items).catch(() => {});
 });
 </script>
 <script src="pwa.js"></script>

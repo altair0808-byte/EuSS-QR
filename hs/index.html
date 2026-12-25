@@ -46,8 +46,8 @@ async function home() {
     <div class="tiles">
     ${tile('issue.html', '<path d="M12 5v14M5 12h14"/>', 'Выдать', 'Что, кому и на какой объект', true)}
     ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Все выдачи, поиск и отмена' : 'Ваши выдачи и отмена за сегодня')}
-    ${ME.admin ? tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Сколько, кому и куда выдали, Excel')
-      + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, объекты, получатели') : ''}
+    ${ME.admin ? tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Статистика, история по людям и предметам, Excel')
+      + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, фото, категории, получатели') : ''}
     ${ME.sup ? tile('users.html', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', 'Сотрудники', 'Доступ, роли и пароли')
       + tile('badges.html', '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 20h1"/>', 'Бейджи QR', 'Печать и отзыв бейджей') : ''}</div>`;
 }

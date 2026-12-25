@@ -6,29 +6,31 @@
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
-<body><main class="wide"><div class="top"><h1>Анализ выдачи</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button></div>
-<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label></div>
-<div class="seg" id="by"><button type="button" data-v="place" class="on" aria-pressed="true">По объектам</button><button type="button" data-v="recipient" aria-pressed="false">По получателям</button><button type="button" data-v="day" aria-pressed="false">По дням</button></div>
+<body><main class="wide"><div class="top"><h1>Анализ выдачи</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button><button type="button" data-v="year">Этот год</button></div>
+<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label><label>Категория<select id="fc"></select></label></div>
+<div class="seg" id="by"><button type="button" data-v="sum" class="on" aria-pressed="true">Сводка</button><button type="button" data-v="place" aria-pressed="false">По объектам</button><button type="button" data-v="recipient" aria-pressed="false">По получателям</button><button type="button" data-v="day" aria-pressed="false">По дням</button></div>
 <div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pivot.js"></script><script src="xlsx-writer.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="stats.js"></script><script src="pivot.js"></script><script src="xlsx-writer.js"></script>
 <script>
-const SHOW_CANCELLED = false; let by = "place";
+const SHOW_CANCELLED = false; let by = "sum", before = [];   // before: такой же период перед выбранным
 // ---- период и фильтры ----
-let REF = { items: [], places: [], recipients: [] }, rows = [], seq = 0;
+let REF = { items: [], places: [], recipients: [], cats: [] }, rows = [], seq = 0;
 function preset(v) {
   const t = isoDay(), m1 = t.slice(0, 8) + '01'; let a = t, b = t;
   if (v === 'week') a = isoDay(-6);
   if (v === 'month') a = m1;
+  if (v === 'year') a = t.slice(0, 5) + '01-01';
   if (v === 'prev') { b = new Date(Date.parse(m1) - 864e5).toISOString().slice(0, 10); a = b.slice(0, 8) + '01'; }
   $('#d1').value = a; $('#d2').value = b;
 }
 async function refs() {
-  const [i, p, r] = await Promise.all(['items', 'places', 'recipients'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))));
-  REF = { items: i, places: p, recipients: r };
+  const [i, p, r, c] = await Promise.all(['items', 'places', 'recipients', 'cats'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))));
+  REF = { items: i, places: p, recipients: r, cats: c.sort((a, b) => a.sort - b.sort || a.id - b.id) };
   const o = (l, t) => `<option value="">${t}</option>` + l.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   $('#fp').innerHTML = o(p.slice().sort((a, b) => a.sort - b.sort || a.id - b.id), 'Все'); $('#fr').innerHTML = o(r.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')), 'Все');
+  $('#fc').innerHTML = '<option value="">Все</option>' + ['inv', 'chem'].map(k => `<optgroup label="${KIND[k]}"><option value="${k}">${KIND[k]}: всё</option>${REF.cats.filter(x => x.kind === k).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
 }
 async function load() {
   const my = ++seq, a = $('#d1').value, b = $('#d2').value;
@@ -36,40 +38,61 @@ async function load() {
   $('#res').innerHTML = '<p class="hint">Загрузка…</p>';
   try {
     const r = await fetchAll(() => { let s = sb.from('hs_issues').select('*').gte('day', a).lte('day', b); if (!SHOW_CANCELLED) s = s.is('cancelled_at', null); return s; });
-    if (my !== seq) return; rows = r; draw();
+    const len = Date.parse(b) - Date.parse(a) + 864e5, back = d => new Date(Date.parse(d) - len).toISOString().slice(0, 10);
+    const o = await fetchAll(() => sb.from('hs_issues').select('id,batch,item_id,place_id,recipient_id').gte('day', back(a)).lte('day', back(b)).is('cancelled_at', null));
+    if (my !== seq) return; rows = r; before = o; draw();
   } catch (e) { if (my === seq) { rows = []; $('#res').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; } }
 }
-const picked = () => rows.filter(r => (!$('#fp').value || r.place_id === +$('#fp').value) && (!$('#fr').value || r.recipient_id === +$('#fr').value));
+const itemOf = id => REF.items.find(x => x.id === id) || { name: '–', unit: '', kind: 'inv' };
+const inCat = id => { const c = $('#fc').value, i = itemOf(id); return !c || (c === i.kind) || +c === i.cat_id; };
+const picked = (l = rows) => l.filter(r => (!$('#fp').value || r.place_id === +$('#fp').value) && (!$('#fr').value || r.recipient_id === +$('#fr').value) && inCat(r.item_id));
 const nm = (t, id) => (REF[t].find(x => x.id === id) || {}).name || '–';
 seg($('#pr'), v => { preset(v); load(); });
 $('#d1').onchange = $('#d2').onchange = () => { document.querySelectorAll('#pr button').forEach(b => b.classList.remove('on')); load(); };
-$('#fp').onchange = $('#fr').onchange = () => draw();
+$('#fp').onchange = $('#fr').onchange = $('#fc').onchange = () => draw();
 
 const BY = { place: 'По объектам', recipient: 'По получателям', day: 'По дням' };
 seg($('#by'), v => { by = v; draw(); });
 function draw() {
-  const r = picked(), p = Pivot.build(r, REF, by); $('#xl').disabled = !r.length;
+  const r = picked(); $('#xl').disabled = !r.length;
   if (!r.length) { $('#res').innerHTML = '<p class="hint" style="margin-top:.75rem">За этот период выдач нет.</p>'; return; }
-  const u = k => new Set(r.map(x => x[k])).size;
+  if (by === 'sum') { summary(r); return; }
+  const p = Pivot.build(r, REF, by), u = k => new Set(r.map(x => x[k])).size;
   $('#res').innerHTML = `<div class="kpi"><div><b>${u('batch')}</b><span>Выдач</span></div><div><b>${u('item_id')}</b><span>Разных позиций</span></div><div><b>${u('place_id')}</b><span>Объектов</span></div><div><b>${u('recipient_id')}</b><span>Получателей</span></div></div>
     <div class="box pvw" tabindex="0" role="region" aria-label="Сводная таблица"><table class="pv"><thead><tr><th class="s">Позиция</th><th class="t">Всего</th>${p.head.map(h => `<th>${esc(h.name)}</th>`).join('')}</tr></thead><tbody>` +
-    p.groups.map(g => `<tr class="g"><th colspan="${p.head.length + 2}">${KIND[g.kind]}</th></tr>` + g.items.map(i => `<tr><th class="s">${esc(i.name)}</th><td class="t">${Num.fmt(i.total)} <small>${esc(i.unit)}</small></td>${i.vals.map(v => v ? `<td>${Num.fmt(v)}</td>` : '<td class="z">·</td>').join('')}</tr>`).join('')).join('') + '</tbody></table></div>';
+    p.groups.map(g => `<tr class="g"><th colspan="${p.head.length + 2}">${KIND[g.kind]}: ${esc(g.name)}</th></tr>` + g.items.map(i => `<tr><th class="s"><a class="ln" href="${trackUrl('item', i.id)}">${esc(i.name)}</a></th><td class="t">${Num.fmt(i.total)} <small>${esc(i.unit)}</small></td>${i.vals.map(v => v ? `<td>${Num.fmt(v)}</td>` : '<td class="z">·</td>').join('')}</tr>`).join('')).join('') + '</tbody></table></div>';
+}
+// сводка: главные числа, график и пять рейтингов
+function summary(r) {
+  const o = picked(before), n = (l, k) => new Set(l.map(x => x[k])).size, was = k => `<span class="was">до этого ${n(o, k)}</span>`;
+  $('#res').innerHTML = `<div class="kpi"><div><b>${n(r, 'batch')}${was('batch')}</b><span>Выдач</span></div><div><b>${n(r, 'item_id')}${was('item_id')}</b><span>Разных позиций</span></div><div><b>${n(r, 'recipient_id')}${was('recipient_id')}</b><span>Получателей</span></div><div><b>${n(r, 'place_id')}${was('place_id')}</b><span>Объектов</span></div></div>
+    <p class="hint" style="margin-top:.5rem">«До этого»: такой же по длине период прямо перед выбранным. Нажмите на строку, чтобы открыть всю историю.</p>
+    <div class="box" id="c0"></div><div class="two"><div class="box" id="c1"></div><div class="box" id="c2"></div><div class="box" id="c3"></div><div class="box" id="c4"></div><div class="box" id="c5"></div></div>`;
+  const iss = v => Stats.plural(v, 'выдача', 'выдачи', 'выдач');
+  const s = Stats.series(r, $('#d1').value, $('#d2').value, l => new Set(l.map(x => x.batch)).size);
+  Stats.columns($('#c0'), s, s.months ? 'Выдачи по месяцам' : 'Выдачи по дням', iss);
+  const top = (key, f) => Stats.group(r, key).sort((a, b) => b.times - a.times || b.lines - a.lines).map(f);
+  Stats.bars($('#c1'), 'Что выдают чаще', top(x => x.item_id, g => { const i = itemOf(g.key); return { name: i.name, v: g.times, label: `${Num.fmt(g.qty)} ${esc(i.unit)} <small>· ${Stats.times(g.times)}</small>`, href: trackUrl('item', g.key), pic: pic(i, REF.cats) }; }));
+  Stats.bars($('#c2'), 'Кому выдают', top(x => x.recipient_id, g => { const nme = nm('recipients', g.key); return { name: nme, v: g.times, label: iss(g.times), href: trackUrl('recipient', g.key), pic: avatar(nme) }; }));
+  Stats.bars($('#c3'), 'На какие объекты', top(x => x.place_id, g => ({ name: placeName(nm('places', g.key)), v: g.times, label: iss(g.times), href: trackUrl('place', g.key) })));
+  Stats.bars($('#c4'), 'Категории', top(x => itemOf(x.item_id).cat_id ?? itemOf(x.item_id).kind, g => { const c = REF.cats.find(x => x.id === g.key); return { name: c ? KIND[c.kind] + ': ' + c.name : KIND[g.key] + ': без категории', v: g.times, label: iss(g.times), pic: `<span class="pic">${iconSvg(c && c.icon)}</span>` }; }));
+  Stats.bars($('#c5'), 'Кто выдавал', top(x => x.user_name, g => ({ name: g.key, v: g.times, label: iss(g.times), href: trackUrl('user', g.key), pic: avatar(g.key) })));
 }
 $('#xl').onclick = () => {
   const r = picked(), per = ruDay($('#d1').value) + '–' + ruDay($('#d2').value), wb = new XlsxWriter.Workbook({ title: 'EuSS HS: выдача ' + per, creator: 'EuSS HS' });
-  const flt = [$('#fp').value && 'объект ' + nm('places', +$('#fp').value), $('#fr').value && 'получатель ' + nm('recipients', +$('#fr').value)].filter(Boolean).join(', ');
+  const flt = [$('#fp').value && 'объект ' + nm('places', +$('#fp').value), $('#fr').value && 'получатель ' + nm('recipients', +$('#fr').value), $('#fc').value && 'категория ' + $('#fc').selectedOptions[0].textContent].filter(Boolean).join(', ');
   const H = wb.style({ font: { b: 1, sz: 14 } }), T = wb.style({ font: { b: 1, color: 'FFFFFF' }, fill: '00808E', align: { h: 'center', v: 'center', wrap: 1 }, border: 'thin' }), G = wb.style({ font: { b: 1 }, fill: 'D7F0EE', border: 'thin' }), C = wb.style({ border: 'thin' }), B = wb.style({ font: { b: 1 }, border: 'thin' });
   Object.keys(BY).forEach(k => {
     const p = Pivot.build(r, REF, k), ws = wb.addSheet(BY[k], { widths: [30, 8, 10, ...p.head.map(() => k === 'recipient' ? 16 : 9)], freeze: { row: 3, col: 3 } });
     ws.set(1, 1, 'Выдача со склада HS, ' + per + (flt ? ', ' + flt : ''), H); ['Позиция', 'Ед.', 'Всего', ...p.head.map(h => h.name)].forEach((t, c) => ws.set(3, c + 1, t, T));
-    let n = 4; p.groups.forEach(g => { ws.set(n, 1, KIND[g.kind], G); ws.fill(n, 1, n, p.head.length + 3, G); n++; g.items.forEach(i => { ws.set(n, 1, i.name, C); ws.set(n, 2, i.unit, C); ws.set(n, 3, i.total, B); i.vals.forEach((v, c) => ws.set(n, c + 4, v || null, C)); n++; }); });
+    let n = 4; p.groups.forEach(g => { ws.set(n, 1, KIND[g.kind] + ': ' + g.name, G); ws.fill(n, 1, n, p.head.length + 3, G); n++; g.items.forEach(i => { ws.set(n, 1, i.name, C); ws.set(n, 2, i.unit, C); ws.set(n, 3, i.total, B); i.vals.forEach((v, c) => ws.set(n, c + 4, v || null, C)); n++; }); });
   });
-  const js = wb.addSheet('Журнал', { widths: [12, 28, 14, 13, 28, 10, 8, 24], freeze: { row: 1 }, filter: 'A1:H' + (r.length + 1) });
-  ['Дата', 'Кому', 'Объект', 'Раздел', 'Позиция', 'Кол-во', 'Ед.', 'Выдал'].forEach((t, c) => js.set(1, c + 1, t, T));
-  r.slice().sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id).forEach((x, n) => { const i = REF.items.find(y => y.id === x.item_id); [ruDay(x.day), nm('recipients', x.recipient_id), nm('places', x.place_id), KIND[i.kind], i.name, Number(x.qty), i.unit, x.user_name].forEach((v, c) => js.set(n + 2, c + 1, v, C)); });
+  const js = wb.addSheet('Журнал', { widths: [12, 28, 14, 13, 24, 28, 10, 8, 24], freeze: { row: 1 }, filter: 'A1:I' + (r.length + 1) });
+  ['Дата', 'Кому', 'Объект', 'Раздел', 'Категория', 'Позиция', 'Кол-во', 'Ед.', 'Выдал'].forEach((t, c) => js.set(1, c + 1, t, T));
+  r.slice().sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id).forEach((x, n) => { const i = REF.items.find(y => y.id === x.item_id); [ruDay(x.day), nm('recipients', x.recipient_id), nm('places', x.place_id), KIND[i.kind], (REF.cats.find(c => c.id === i.cat_id) || {}).name || '', i.name, Number(x.qty), i.unit, x.user_name].forEach((v, c) => js.set(n + 2, c + 1, v, C)); });
   wb.download('HS-выдача-' + $('#d1').value + '_' + $('#d2').value + '.xlsx');
 };
-page('Анализ', 'admin', async () => { preset('month'); await refs(); await load(); });
+page('Анализ', 'admin', async () => { preset('month'); await refs(); await load(); Photos.load(REF.items).catch(() => {}); });
 </script>
 <script src="pwa.js"></script>
 </body></html>
