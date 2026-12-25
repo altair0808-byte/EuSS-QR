@@ -1,104 +1,123 @@
-// Общее для всех страниц HS: подключение, вход, шапка, ошибки, автовыход.
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+
+// Supabase отдаёт не больше 1000 строк за один запрос (Settings → API → Max rows). Когда за месяц набралось больше
+// 1000 стирок, отчёты и Excel получали только первые 1000 (начало месяца), а конец месяца оставался пустым.
+// Здесь выборки report_* (стирки, замены, подключения, перемещения, замеры) загружаются по страницам до конца.
+// Порядок ts + id нужен, чтобы при разбивке на страницы ни одна строка не потерялась и не повторилась
+// (несколько машин, запущенных одной кнопкой, имеют одинаковое время).
+// Если вызывающий код сам задал .range(), запрос выполняется как есть.
+(function () {
+  const PAGED = /^report_(loads|changes|connects|moves|levels)$/, STEP = 1000, MAX_PAGES = 500;
+  const rpc0 = sb.rpc.bind(sb);
+  sb.rpc = function (fn, args, opts) {
+    const b = rpc0(fn, args, opts);
+    if (!PAGED.test(fn) || (opts && (opts.head || opts.count))) return b;
+    const then0 = b.then.bind(b);
+    b.then = function (ok, bad) {
+      const sp = b.url && b.url.searchParams;
+      if (sp && sp.has('limit')) return then0(ok, bad);          // .range() задан вручную
+      return (async () => {
+        const all = [], seen = new Set();
+        for (let i = 0; i < MAX_PAGES; i++) {
+          const r = await rpc0(fn, args, opts).order('ts').order('id').range(i * STEP, i * STEP + STEP - 1);
+          if (r.error) return r;                                   // ошибку показываем, а не отдаём неполные данные
+          const d = r.data || [];
+          d.forEach(x => { const k = x && x.id != null ? String(x.id) : null; if (k == null || !seen.has(k)) { if (k != null) seen.add(k); all.push(x); } });
+          if (d.length < STEP) return { ...r, data: all, count: all.length };
+        }
+        return { data: null, error: { message: fn + ': слишком много строк за период, сузьте даты' }, status: 400, statusText: 'Too many rows' };
+      })().then(ok, bad);
+    };
+    return b;
+  };
+})();
+
 const $ = s => document.querySelector(s);
-const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const q = new URLSearchParams(location.search);
-const cfgOk = /^https?:\/\/[a-z0-9.:-]+$/i.test(CFG.SUPABASE_URL) && /^[\x21-\x7e]+$/.test(CFG.SUPABASE_ANON_KEY);
-const sb = cfgOk ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: 'euss-hs-auth' } })   // свой вход: не смешивается с входом прачечной в том же браузере
-  : null;
-const ROLE = { staff: 'Сотрудник', admin: 'Админ', superadmin: 'Суперадмин' };
-const KIND = { inv: 'Инвентарь', chem: 'Химикаты' };
-let ME = null;   // { id, login, full_name, role, admin, sup }
 
-// Supabase не принимает пароль короче 6 символов, а функция HS у админа короче 10. Короткий пароль дополняется скрытым хвостом.
-const pwFix = p => p.length < 10 ? p + CFG.PW_PAD : p;
-// пароли из 6-9 символов, заданные раньше без хвоста, тоже подходят
-const pwTry = p => p.length < 6 || p.length > 9 ? [pwFix(p)] : [pwFix(p), p];
-const loginToEmail = v => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + CFG.LOGIN_DOMAIN; };
-const showLogin = e => String(e || '').replace('@' + CFG.LOGIN_DOMAIN, '');
+// ---- вход по логину ----
+const LOGIN_MIN = 4, LOGIN_RE = /^[a-z0-9._-]+$/;
+const normLogin = v => String(v || '').trim().toLowerCase();
+// «ivan» -> «ivan@euss.local»; если введена полная почта (старый суперадмин), она остаётся как есть
+const loginToEmail = v => { v = normLogin(v); return v.includes('@') ? v : v + '@' + CFG.LOGIN_DOMAIN; };
+// для показа: «ivan@euss.local» -> «ivan», настоящую почту не трогаем
+const showLogin = e => { e = String(e || ''); const sfx = '@' + CFG.LOGIN_DOMAIN; return e.toLowerCase().endsWith(sfx) ? e.slice(0, -sfx.length) : e; };
+// пароль для Supabase: у сотрудников (вход по логину) короткий пароль дополняется скрытым хвостом, у почтовых аккаунтов пароль как есть
+const pwFix = (login, pw) => (!normLogin(login).includes('@') && String(pw).length < 6) ? pw + CFG.PW_PAD : pw;
+// текст ошибки или '' если логин подходит
+const loginError = v => { v = normLogin(v); if (v.length < LOGIN_MIN) return 'Логин: не меньше ' + LOGIN_MIN + ' символов'; if (v.length > 32) return 'Логин: не больше 32 символов'; if (!LOGIN_RE.test(v)) return 'Логин: только латинские буквы, цифры и символы . _ -'; return ''; };
 
-// даты по Уральску (UTC+5), в базе то же правило (функция hs_today)
-const isoDay = (shift = 0) => new Date(Date.now() + 5 * 36e5 + shift * 864e5).toISOString().slice(0, 10);
-const ruDay = d => d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '';
-const ruTime = ts => new Date(new Date(ts).getTime() + 5 * 36e5).toISOString().slice(11, 16);
+async function need() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    location.href = 'index.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search);
+    return null;
+  }
+  return session;
+}
 
 function toast(t) {
-  let e = $('#toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.setAttribute('role', 'status'); document.body.append(e); }
-  e.textContent = t; e.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => e.className = '', 2600);
-}
-const errText = e => {
-  const m = String((e && e.message) || e || 'неизвестная ошибка');
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
-  if (/duplicate key/i.test(m)) return 'Такое название уже есть.';
-  if (/row-level security|permission denied/i.test(m)) return 'Недостаточно прав.';
-  return m;
-};
-// ответ базы: данные или исключение. Сбой никогда не выглядит как «ноль записей».
-const must = r => { if (r.error) throw r.error; return r.data; };
-// Supabase отдаёт не больше 1000 строк за раз: читаем страницами до конца. make() возвращает новый запрос.
-async function fetchAll(make) {
-  const all = [];
-  for (let i = 0; ; i += 1000) {
-    const d = must(await make().order('id').range(i, i + 999)); all.push(...d);
-    if (d.length < 1000) return all;
-  }
-}
-async function callFn(name, body) {
-  const { data, error } = await sb.functions.invoke(name, { body });
-  if (!error) return data;
-  let m = ''; const c = error.context;
-  if (c && typeof c.json === 'function') {
-    try { m = (await c.json()).error || ''; } catch (e) {}
-    if (!m) m = c.status === 404 ? 'Функция ' + name + ' не найдена в Supabase: создайте её и нажмите Deploy' : 'Ошибка функции ' + name + ' (' + c.status + ')';
-  }
-  throw new Error(m || 'Нет связи с функцией ' + name + '. Проверьте интернет и что она создана в Supabase.');
+  let e = $('#toast');
+  if (!e) { e = document.createElement('div'); e.id = 'toast'; document.body.append(e); }
+  e.textContent = t; e.className = 'show';
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.className = '', 1800);
 }
 
-function header(title) {
-  const home = /(^|\/)(index\.html)?$/.test(location.pathname);
-  const h = document.createElement('header'); h.className = 'hd';
-  h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS"><span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span></a>
-    <nav class="nav">${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
-  document.body.prepend(h);
-  if (home) $('#out').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
-}
-function fail(e, retry) {
-  const m = $('main') || document.body.appendChild(document.createElement('main'));
-  m.innerHTML = `<p class="err" role="alert" style="margin-top:1rem">${esc(errText(e))}</p><button type="button" id="rt" style="margin-top:.75rem">Повторить</button>`;
-  $('#rt').onclick = retry || (() => location.reload());
-}
-
-async function loadMe() {
-  if (!cfgOk) throw new Error('Сайт ещё не подключён к базе: впишите адрес и ключ проекта HS в config.js.');
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) return null;
-  const p = must(await sb.from('hs_profiles').select('id,login,full_name,role').eq('id', session.user.id).maybeSingle());
-  ME = p ? { ...p, name: p.full_name || p.login, admin: p.role !== 'staff', sup: p.role === 'superadmin' } : { id: session.user.id, none: true };
-  if (ME.role === 'staff') idle();
-  return ME;
-}
-// Начало каждой внутренней страницы. level: 'staff' | 'admin' | 'super'
-async function page(title, level, run) {
-  try {
-    const me = await loadMe();
-    if (!me) { location.replace('index.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return; }
-    if (me.none || (level === 'admin' && !me.admin) || (level === 'super' && !me.sup)) { location.replace('index.html'); return; }
-    header(title); await run();
-  } catch (e) { fail(e); }
-}
-
-// автовыход сотрудника: общий телефон на складе не должен оставаться открытым
-function idle() {
-  const LIM = (Number(CFG.IDLE_MINUTES) || 10) * 6e4, K = 'hs_last'; let last = Date.now(), done = false;
-  const rd = () => { try { return Number(localStorage.getItem(K)) || 0; } catch (e) { return 0; } };
-  const wr = () => { try { localStorage.setItem(K, String(last)); } catch (e) {} };
-  const check = async () => {
-    if (done || Date.now() - Math.max(last, rd()) < LIM) return; done = true;
-    await sb.auth.signOut({ scope: 'local' }); location.replace('index.html');
+// выбор одной кнопки в контейнере
+function pick(sel, cb) {
+  const c = $(sel);
+  c.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    c.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    cb(b.dataset.v);
   };
-  const prev = rd(); if (prev && Date.now() - prev >= LIM && !idle.fresh) { last = prev; check(); return; }
-  wr();
-  ['pointerdown', 'keydown', 'input', 'scroll'].forEach(ev => addEventListener(ev, () => { if (Date.now() - last > 3000) { last = Date.now(); wr(); } }, { passive: true, capture: true }));
-  setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
-// переключатель из кнопок
-function seg(el, cb) { el.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...el.querySelectorAll('button')].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); cb(b.dataset.v); }; }
+function unpick(sel) { document.querySelectorAll(sel + ' button').forEach(x => x.classList.remove('on')); }
+
+// кнопка «Отменить последнюю запись» (10 минут)
+function undoBtn(table) {
+  const b = $('#undo'); let ids = [];
+  b.onclick = async () => { b.disabled = true; const { error } = await sb.from(table).delete().in('id', ids); b.disabled = false; if (error) { toast('Не удалось отменить: ' + error.message); return; } b.hidden = true; toast(ids.length > 1 ? 'Записи отменены' : 'Запись отменена'); };
+  return i => { ids = [].concat(i); b.textContent = ids.length > 1 ? 'Отменить последние ' + ids.length + ' записи' : 'Отменить последнюю запись'; b.hidden = false; clearTimeout(undoBtn.t); undoBtn.t = setTimeout(() => b.hidden = true, 6e5); };
+}
+
+// ---- подтверждение паролем (правки админа, списание остатка) ----
+// Вызов функции базы: неверный пароль приходит как { ok:false, error }, любая другая ошибка как исключение базы.
+const rpcAsk = async (fn, args) => {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) return { ok: false, error: error.message };
+  return data && typeof data === 'object' ? data : { ok: true };
+};
+// Окно «введите пароль». run(пароль) должна вернуть { ok:true } или { ok:false, error }.
+// При ошибке окно остаётся открытым, можно ввести пароль ещё раз. Возвращает true, если действие выполнено.
+function withPw(title, text, run) {
+  return new Promise(async res => {
+    const { data: { session } } = await sb.auth.getSession();
+    const login = showLogin(session ? session.user.email : '');
+    const E = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgb(10 40 55/.45)';
+    d.innerHTML = `<form autocomplete="off" role="dialog" aria-modal="true" style="width:100%;max-width:22rem;padding:1.25rem;border-radius:.75rem;background:#fff;color:#123;box-shadow:0 20px 50px rgb(0 0 0/.3);font:inherit">
+      <p style="margin:0;font-size:.72rem;font-weight:800;text-transform:uppercase;color:#566">Подтверждение паролем</p>
+      <h2 style="margin:.25rem 0 0;font-size:1.2rem">${E(title)}</h2>
+      ${text ? `<p style="margin:.5rem 0 0;font-size:.88rem;color:#566;white-space:pre-line">${E(text)}</p>` : ''}
+      <input type="text" class="pwm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Ваш пароль" required style="display:block;width:100%;height:3rem;margin-top:.9rem;padding:0 .75rem;border:1px solid #c5d3d7;border-radius:.5rem;font:inherit;font-size:1rem;box-sizing:border-box">
+      <p role="alert" style="margin:.5rem 0 0;min-height:1.2em;font-size:.85rem;color:#b42318"></p>
+      <button type="submit" style="display:block;width:100%;min-height:3rem;margin-top:.5rem;border:0;border-radius:.5rem;background:#2aa3b5;color:#fff;font:inherit;font-weight:700;cursor:pointer">Подтвердить</button>
+      <button type="button" data-no style="display:block;width:100%;min-height:2.75rem;margin-top:.25rem;border:0;background:none;font:inherit;font-weight:600;color:#566;cursor:pointer">Отмена</button></form>`;
+    document.body.appendChild(d);
+    const f = d.querySelector('form'), inp = d.querySelector('input'), er = d.querySelector('[role=alert]'), go = d.querySelector('[type=submit]');
+    const key = e => { if (e.key === 'Escape') close(false); };
+    const close = ok => { d.remove(); document.removeEventListener('keydown', key); res(ok); };
+    document.addEventListener('keydown', key);
+    d.querySelector('[data-no]').onclick = () => close(false);
+    f.onsubmit = async e => {
+      e.preventDefault(); if (!inp.value) return;
+      go.disabled = true; er.textContent = '';
+      let r; try { r = await run(pwFix(login, inp.value)); } catch (x) { r = { ok: false, error: x.message }; }
+      if (r && r.ok) { close(true); return; }
+      er.textContent = (r && r.error) || 'Не удалось выполнить'; go.disabled = false; inp.select();
+    };
+    inp.focus();
+  });
+}
