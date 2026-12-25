@@ -24,7 +24,7 @@ function loginView() {
   const say = t => { $('#er').textContent = t; };
   $('#lf').onsubmit = async e => {
     e.preventDefault(); busy(true); say('');
-    const { error } = await sb.auth.signInWithPassword({ email: loginToEmail($('#em').value), password: $('#pw').value });
+    let error; for (const password of pwTry($('#pw').value)) { ({ error } = await sb.auth.signInWithPassword({ email: loginToEmail($('#em').value), password })); if (!error || !/invalid/i.test(error.message)) break; }
     if (error) { say(/invalid/i.test(error.message) ? 'Неверный логин или пароль' : errText(error)); busy(false); return; }
     idle.fresh = true; start();
   };

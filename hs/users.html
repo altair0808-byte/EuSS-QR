@@ -9,8 +9,8 @@
 <body><main class="mid"><div class="top"><h1>Сотрудники HS</h1></div>
 <p class="hint">Аккаунты прачечной здесь не работают. Сотрудник выдаёт и видит только свои выдачи. Админ видит всё, ведёт справочники и отменяет любые записи.</p>
 <form class="box" id="nf"><h2>Новый сотрудник</h2><div class="f4" style="grid-template-columns:1fr 1fr"><label>Имя<input id="nm" maxlength="80" placeholder="Фамилия Имя" autocomplete="off"></label><label>Роль<select id="rl"><option value="staff">Сотрудник</option><option value="admin">Админ</option></select></label>
-<label>Логин<input id="lg" required minlength="4" maxlength="32" pattern="[a-zA-Z0-9._\-]+" title="Латинские буквы, цифры и . _ -" autocapitalize="none" autocomplete="off"></label><label>Пароль<input id="pw" required minlength="6" autocomplete="off"></label></div>
-<p class="hint" style="margin-top:.5rem">Пароль сотрудника от 6 символов, админа от 10.</p>
+<label>Логин<input id="lg" required minlength="4" maxlength="32" pattern="[a-zA-Z0-9._\-]+" title="Латинские буквы, цифры и . _ -" autocapitalize="none" autocomplete="off"></label><label>Пароль<input id="pw" required minlength="4" autocomplete="off"></label></div>
+<p class="hint" style="margin-top:.5rem">Пароль от 4 символов.</p>
 <button type="button" class="mini" id="gen">Придумать пароль</button><button class="go" id="mk">Создать</button></form>
 <div class="box" id="made" hidden></div><h2>Все аккаунты</h2><div id="ls"></div></main>
 <script src="errbar.js"></script>
@@ -18,13 +18,14 @@
 <script src="config.js"></script><script src="num.js"></script><script src="app.js"></script>
 <script>
 let users = [];
+const pwBad = p => p !== p.trim() ? 'Уберите пробел в начале или конце пароля' : p.length < 4 ? 'Пароль: не меньше 4 символов' : '';
 const gen = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789', o = []; while (o.length < 10) { const x = crypto.getRandomValues(new Uint8Array(1))[0]; if (x < 248) o.push(c[x % 31]); } return o.join(''); };
 $('#gen').onclick = () => { $('#pw').value = gen(); };
 const made = (t, u, p) => { $('#made').hidden = false; $('#made').innerHTML = `${t}<br>Логин: <code>${esc(u)}</code><br>Пароль: <code>${esc(p)}</code><br><small>Передайте сотруднику. Больше пароль не показывается.</small>`; $('#made').scrollIntoView({ block: 'center' }); };
 $('#nf').onsubmit = async e => {
-  e.preventDefault(); $('#mk').disabled = true;
+  e.preventDefault(); const bad = pwBad($('#pw').value); if (bad) { toast(bad); return; } $('#mk').disabled = true;
   const b = { action: 'create', full_name: $('#nm').value.trim(), role: $('#rl').value, login: $('#lg').value.trim().toLowerCase(), password: $('#pw').value };
-  try { await callFn('hs-admin-users', b); $('#nf').reset(); made('Создан: <b>' + esc(b.full_name || b.login) + '</b>', b.login, b.password); await load(); } catch (x) { toast(errText(x)); }
+  try { await callFn('hs-admin-users', { ...b, password: pwFix(b.password) }); $('#nf').reset(); made('Создан: <b>' + esc(b.full_name || b.login) + '</b>', b.login, b.password); await load(); } catch (x) { toast(errText(x)); }
   $('#mk').disabled = false;
 };
 async function load() {
@@ -35,12 +36,12 @@ async function load() {
 }
 const of = e => users.find(u => u.id === e.target.closest('[data-id]').dataset.id);
 $('#ls').onchange = async e => { const u = of(e), role = e.target.value;
-  if (role === 'admin' && !confirm('Сделать админом? Он увидит все выдачи и сможет их отменять. Задайте ему пароль от 10 символов.')) { e.target.value = u.role; return; }
+  if (role === 'admin' && !confirm('Сделать админом? Он увидит все выдачи и сможет их отменять.')) { e.target.value = u.role; return; }
   try { must(await sb.from('hs_profiles').update({ role }).eq('id', u.id)); u.role = role; toast('Роль: ' + ROLE[role]); } catch (x) { toast(errText(x)); e.target.value = u.role; } };
 $('#ls').onclick = async e => { const a = e.target.dataset.a; if (!a) return; const u = of(e);
   try {
     if (a === 'name') { const n = prompt('Фамилия Имя', u.full_name || ''); if (n === null) return; must(await sb.from('hs_profiles').update({ full_name: n.trim() || null }).eq('id', u.id)); toast('Сохранено'); }
-    if (a === 'pw') { const p = prompt('Новый пароль (сотрудник от 6 символов, админ от 10)', gen()); if (!p) return; await callFn('hs-admin-users', { action: 'password', id: u.id, password: p }); made('Новый пароль: <b>' + esc(u.full_name || u.login) + '</b>', u.login, p); }
+    if (a === 'pw') { const p = prompt('Новый пароль (от 4 символов)', gen()); if (!p) return; const bad = pwBad(p); if (bad) { toast(bad); return; } await callFn('hs-admin-users', { action: 'password', id: u.id, password: pwFix(p) }); made('Новый пароль: <b>' + esc(u.full_name || u.login) + '</b>', u.login, p); }
     if (a === 'del') { if (!confirm('Удалить аккаунт «' + (u.full_name || u.login) + '»? Его выдачи останутся в журнале.')) return; await callFn('hs-admin-users', { action: 'remove', id: u.id }); toast('Удалён'); }
     await load();
   } catch (x) { toast(errText(x)); } };

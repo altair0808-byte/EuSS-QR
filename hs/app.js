@@ -9,6 +9,10 @@ const ROLE = { staff: 'Сотрудник', admin: 'Админ', superadmin: 'С
 const KIND = { inv: 'Инвентарь', chem: 'Химикаты' };
 let ME = null;   // { id, login, full_name, role, admin, sup }
 
+// Supabase не принимает пароль короче 6 символов, а функция HS у админа короче 10. Короткий пароль дополняется скрытым хвостом.
+const pwFix = p => p.length < 10 ? p + CFG.PW_PAD : p;
+// пароли из 6-9 символов, заданные раньше без хвоста, тоже подходят
+const pwTry = p => p.length < 6 || p.length > 9 ? [pwFix(p)] : [pwFix(p), p];
 const loginToEmail = v => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + CFG.LOGIN_DOMAIN; };
 const showLogin = e => String(e || '').replace('@' + CFG.LOGIN_DOMAIN, '');
 
