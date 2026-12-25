@@ -1,480 +1,69 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Панель смены — EuSS</title>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2aa3b5">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="EuSS">
-<meta name="format-detection" content="telephone=no">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-
-<link rel="icon" href="favicon.png" type="image/png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap">
-<style>
-:root{--bg:#f4fafa;--fg:#002f3e;--card:#fff;--pri:#0097a8;--sec:#d7f0ee;--mut:#e8f3f3;--mf:#4f6f79;--bd:#cedee0;--bad:#e40017;--r:.5rem;font-family:Manrope,system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg)}
-h1,h2{font-family:Sora,Manrope,sans-serif;margin:0}
-button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}
-[hidden]{display:none!important}
-.hd{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--bd);background:rgb(255 255 255/.95);backdrop-filter:blur(8px)}
-.hd>div{max-width:1440px;margin:0 auto;height:4rem;display:flex;align-items:center;justify-content:space-between;padding:0 1rem}
-.lg{display:flex;align-items:center;gap:.75rem;min-width:0}.lg img{height:2.25rem;max-width:7rem;object-fit:contain}
-.sep{width:1px;height:1.5rem;background:var(--bd)}.sub{font-size:.875rem;font-weight:600;color:var(--mf);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.me{display:flex;align-items:center;gap:.75rem}.me .t{text-align:right}
-.eb{font-size:.7rem;font-weight:800;text-transform:uppercase;color:var(--pri);margin:0}.t p+p{margin:0;font-size:.75rem;font-weight:600}
-.av{width:2.25rem;height:2.25rem;border-radius:50%;background:var(--fg);color:#fff;display:grid;place-items:center;font-size:.75rem;font-weight:700}
-.ib{width:2.25rem;height:2.25rem;border:0;background:none;border-radius:var(--r);font-size:1.1rem}.ib:hover{background:var(--sec)}
-main{max-width:1440px;margin:0 auto;padding:1.25rem 1rem}
-.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
-.top h1{font-size:1.5rem}.top .eb{margin-bottom:.25rem;font-size:.75rem;font-weight:700}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;height:2.5rem;padding:0 1rem;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);font-size:.875rem;font-weight:600}
-.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}
-.btn.s{height:2.25rem;width:100%}.btn:hover{filter:brightness(.97)}.btn:active{transform:scale(.98)}
-.gl{margin:1.25rem 0 .5rem;font-size:.75rem;font-weight:800;text-transform:uppercase;color:var(--mf)}
-.mg{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
-.m{min-width:0;border:1px solid var(--bd);border-bottom-width:3px;border-radius:var(--r);background:var(--card);padding:1rem;box-shadow:0 1px 2px rgb(0 0 0/.05)}
-.m .l{font-size:.7rem;font-weight:800;text-transform:uppercase;color:var(--mf);margin:0}
-.m .v{font-family:Sora,sans-serif;font-size:1.5rem;font-weight:700;margin:.25rem 0 0}.m .v small{font-size:.875rem;font-weight:600;color:var(--mf)}
-.m .n{font-size:.75rem;color:var(--mf);margin:.25rem 0 0}
-.mg3{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
-.m5{border-bottom-color:#8f68cb}.m6{border-bottom-color:#da534f}
-.m1{border-bottom-color:var(--pri)}.m2{border-bottom-color:var(--fg)}.m3{border-bottom-color:#4bbb9f}.m4{border-bottom-color:#ed7429}
-.sh{margin-top:1.5rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem}
-.sh h2{font-size:1.125rem}.sh p{margin:.15rem 0 0;font-size:.875rem;color:var(--mf)}
-.tabs{display:flex;gap:.25rem;overflow-x:auto;max-width:100%;border-radius:var(--r);background:var(--sec);padding:.25rem}
-.tabs button{flex:none;border:0;background:none;height:2rem;padding:0 .75rem;border-radius:calc(var(--r) - 2px);font-size:.8rem;font-weight:600}
-.tabs button[aria-selected=true]{background:var(--card);color:var(--pri)}
-.mgr{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
-.mc{display:flex;flex-direction:column;gap:.6rem;min-width:0}
-.mv{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;aspect-ratio:4/4.5;overflow:hidden;border:1px solid var(--bd);border-radius:var(--r);background:var(--card);transition:border-color .16s,box-shadow .16s,transform .12s}
-.mv:hover{border-color:#78b7c1;border-color:color-mix(in oklab,var(--pri) 55%,var(--bd));box-shadow:0 8px 22px rgb(0 0 0/.08)}.mv:active{transform:scale(.985)}
-.mv:focus-visible,.qa:focus-visible,.btn:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
-.ct{position:absolute;top:.75rem;left:.75rem;right:.75rem;display:flex;align-items:center;gap:.25rem;padding-bottom:.55rem;border-bottom:1px solid var(--bd)}
-.ct i{display:block;width:.28rem;height:.28rem;border-radius:99px;background:var(--mf);opacity:.45}.ct i:first-child{width:1.15rem}
-.dr{position:relative;display:grid;width:clamp(4.4rem,7vw,6rem);aspect-ratio:1;place-items:center;border:.45rem solid var(--sec);border-radius:99px;background:var(--mut);box-shadow:inset 0 0 0 1px var(--bd)}
-.dr strong{font-family:Sora,sans-serif;font-size:clamp(1.7rem,3vw,2.3rem);line-height:1}
-.on .dr{animation:bsh .35s linear infinite;border-color:#c6e2e6;border-color:color-mix(in oklab,var(--pri) 28%,#fff);background:#f1f8f9;background:color-mix(in oklab,var(--pri) 7%,#fff);color:var(--pri)}
-.on .dr::after{content:"";position:absolute;top:-.45rem;right:-.45rem;bottom:-.45rem;left:-.45rem;border:.22rem solid transparent;border-top-color:var(--pri);border-radius:99px;animation:sp 3.2s linear infinite}
-.st{margin-top:.8rem;max-width:calc(100% - 1rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem;font-weight:800;text-transform:uppercase;color:var(--mf)}.on .st{color:var(--pri)}
-.qg{display:grid;gap:.75rem;margin-top:1.75rem;padding-bottom:2.5rem}
-.qa{display:flex;align-items:center;gap:.875rem;border:1px solid var(--bd);border-radius:var(--r);background:var(--card);padding:.875rem;text-align:left;width:100%}
-.qa:hover{border-color:#88bec7;border-color:color-mix(in oklab,var(--pri) 45%,var(--bd));background:#f9fcfc;background:color-mix(in oklab,var(--pri) 3%,#fff)}
-.qi{display:grid;width:2.6rem;height:2.6rem;flex:none;place-items:center;border-radius:calc(var(--r) - 2px);background:var(--sec);color:var(--pri);font-size:1.1rem}
-.qa b{display:block;font-size:.875rem}.qa small{display:block;font-size:.75rem;color:var(--mf)}.qa>span:nth-child(2){flex:1;min-width:0}
-.ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:flex;align-items:flex-end;justify-content:flex-end;background:rgb(10 40 55/.25)}
-.pn{width:100%;max-width:28rem;background:var(--card);padding:1.25rem;box-shadow:0 20px 50px rgb(0 0 0/.25)}
-.pn h2{font-size:1.5rem;margin-top:.25rem}.pn p{margin:.25rem 0 0;font-size:.875rem;color:var(--mf)}.pn p.eb{color:var(--pri);font-size:.7rem}
-.pg{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin:1.5rem 0 0;padding:1rem 0;border-block:1px solid var(--bd);font-size:.875rem}.pg span{display:block;font-size:.75rem;color:var(--mf)}
-.lw{max-width:24rem;margin:12vh auto 0;padding:0 1rem}.lw .box{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:1.5rem;box-shadow:0 1px 2px rgb(0 0 0/.05)}
-.lw img{height:2.5rem;display:block;margin:0 auto 1rem}.lw h1{font-size:1.25rem;text-align:center;margin-bottom:1rem}
-.lw label{display:block;margin-top:.75rem;font-size:.8rem;font-weight:700;color:var(--mf)}
-.lw input{width:100%;margin-top:.25rem;height:2.75rem;padding:0 .75rem;border:1px solid var(--bd);border-radius:var(--r);font:inherit;background:#fff;color:var(--fg)}
-.lw input:focus-visible{outline:2px solid var(--pri);outline-offset:1px}.lw .btn{width:100%;height:2.75rem;margin-top:1rem}
-.err{color:var(--bad);font-size:.875rem;min-height:1.3em;margin:.75rem 0 0}.hint{color:var(--mf);font-size:.9rem}
-.pn{max-height:92vh;overflow:auto;border-radius:1rem 1rem 0 0}
-.ph{display:flex;justify-content:space-between;gap:1rem}.ph p{margin:.25rem 0 0;font-size:.875rem;color:var(--mf)}
-.pn h3{font-size:.75rem;font-weight:800;text-transform:uppercase;color:var(--mf);margin:1.25rem 0 .5rem}
-.cur{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:1rem;padding:.875rem;border-radius:var(--r);background:#eff7f8;background:color-mix(in oklab,var(--pri) 8%,#fff);border:1px solid #a0c9cf;border:1px solid color-mix(in oklab,var(--pri) 30%,var(--bd))}
-.cur b{display:block}.cur span{font-size:.8rem;color:var(--mf)}
-.wl{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-.wl button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.1rem;min-height:3.25rem;padding:.5rem .75rem;border:1px solid var(--bd);border-radius:var(--r);background:#fff;text-align:left;font-weight:600;font-size:.875rem}
-.wl button small{font-size:.7rem;color:var(--mf);font-weight:500}
-.wl button.sel{background:var(--pri);border-color:var(--pri);color:#fff}.wl button.sel small{color:#fff;opacity:.85}
-.kgr{display:grid;grid-template-columns:3.5rem 1fr 3.5rem;gap:.5rem}
-.kgr button{height:3.25rem;border:1px solid var(--bd);border-radius:var(--r);background:#fff;font-size:1.5rem}
-.kgr input,.xg input{width:100%;height:3.25rem;border:1px solid var(--bd);border-radius:var(--r);padding:0 .75rem;font:inherit;background:#fff;color:var(--fg);text-align:center;font-weight:700;font-size:1.25rem}
-.xg{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.xg label{font-size:.75rem;font-weight:700;color:var(--mf)}.xs{display:block;margin-top:.2rem;font-weight:500;color:var(--mf)}.xg input{height:2.75rem;font-size:1rem;margin-top:.25rem}
-.xr .xn{display:block;font-size:.75rem;font-weight:700;color:var(--mf)}.xk{display:grid;grid-template-columns:2.75rem 1fr 2.75rem;gap:.35rem;margin-top:.25rem}.xk button{height:2.75rem;padding:0;border:1px solid var(--bd);border-radius:var(--r);background:#fff;font-size:1.4rem;color:var(--fg)}.xk input{margin:0!important;cursor:default;caret-color:transparent;-webkit-user-select:none;user-select:none}#aex{margin:.25rem 0 .5rem}
-.wide{width:100%;height:3.25rem;margin-top:1.25rem;font-size:1rem}.btn:disabled{opacity:.4;cursor:default}
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:#fff;padding:.75rem 1.4rem;border-radius:99px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:60}#toast.show{opacity:1;transform:translate(-50%,0)}
-@media(min-width:640px){.pn{border-radius:var(--r)}}
-@keyframes sp{to{transform:rotate(360deg)}}
-@keyframes bsh{25%{transform:translate(.6px,-.4px)}75%{transform:translate(-.5px,.4px)}}
-/* ---- этап 6: типы записей, остатки, телефон ---- */
-:root{--ch:#de6e29;--chd:#a74900;--cht:#ffedd9}
-html{-webkit-text-size-adjust:100%}button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.hd>div{padding-top:env(safe-area-inset-top);height:calc(4rem + env(safe-area-inset-top))}
-#toast{bottom:calc(24px + env(safe-area-inset-bottom))}
-.pn{max-height:92vh;max-height:92dvh;overscroll-behavior:contain;padding-bottom:calc(1.25rem + env(safe-area-inset-bottom))}
-.top .acts{display:flex;gap:.5rem;flex-wrap:wrap}
-.btn.c{background:var(--ch);border-color:var(--ch);color:#fff}
-.btn.p,.btn.c{min-height:2.75rem}
-.qa.ch .qi{background:var(--cht);color:var(--chd)}
-.tg{display:inline-flex;align-items:center;gap:.3rem;height:1.5rem;padding:0 .55rem;border-radius:99px;font-size:.68rem;font-weight:800;white-space:nowrap}
-.tg.ld{background:#e3f0f3;background:color-mix(in oklab,var(--pri) 14%,#fff);color:#00707d}.tg.ch{background:var(--cht);color:var(--chd)}
-.lnk{display:inline-flex;align-items:center;min-height:2.5rem;font-size:.85rem;font-weight:700;color:var(--pri)}
-.cur.ld{border-left:5px solid var(--pri)}
-@media(max-width:639px){
-  .top{align-items:stretch}.top>div:first-child{width:100%}.top .acts{width:100%}.top .acts .btn{flex:1}
-  .m{padding:.8rem}.m .v{font-size:1.3rem}
-  .tabs{width:100%}.tabs button{flex:1;height:2.5rem}
-  .qa{min-height:3.5rem}
-  .pn{margin:0}
-}
-
-@media(min-width:640px){main,.hd>div{padding-left:1.5rem;padding-right:1.5rem}.mgr{grid-template-columns:repeat(3,1fr)}.pn{border-radius:var(--r);margin:1rem}.top h1{font-size:1.875rem}}
-@media(min-width:768px){.mg3{grid-template-columns:repeat(3,1fr)}.mg{grid-template-columns:repeat(4,1fr)}.qg{grid-template-columns:1fr 1fr}}
-@media(min-width:900px){.mgr{grid-template-columns:repeat(4,1fr)}}
-@media(min-width:1180px){.mgr{grid-template-columns:repeat(6,1fr)}}
-@media(max-width:639px){.hide-s{display:none}}
-@media(prefers-reduced-motion:reduce){.on .dr,.on .dr::after{animation:none}.mv{transition:none}}
-
-/* общая статистика (админы) */
-.as{display:grid;gap:.6rem}
-.ah{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem 1.1rem;border-radius:1rem;color:#fff;background:linear-gradient(135deg,var(--pri),#00768a);box-shadow:0 6px 18px -8px var(--pri)}
-.ah .l{margin:0;font-size:.7rem;font-weight:800;text-transform:uppercase;opacity:.85}
-.ah .hv{margin:.1rem 0 0;font-family:Sora,sans-serif;font-size:2.1rem;font-weight:700;line-height:1.1}.ah .hv small{font-size:.9rem;font-weight:600;opacity:.85}
-.ah .hn{margin:.25rem 0 0;font-size:.75rem;opacity:.85}
-.ah .hp{text-align:right;padding-left:1rem;border-left:1px solid rgb(255 255 255/.3)}.ah .hp b{display:block;font-family:Sora,sans-serif;font-size:1.5rem}
-.ag{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem}
-.ac{min-width:0;padding:.75rem .85rem;border:1px solid var(--bd);border-radius:1rem;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.04)}
-.ac .l{margin:0;font-size:.68rem;font-weight:800;text-transform:uppercase;color:var(--mf)}
-.ac .v{margin:.15rem 0 .3rem;font-family:Sora,sans-serif;font-size:1.4rem;font-weight:700}.ac .v small{font-size:.8rem;font-weight:600;color:var(--mf)}
-.ac .n{margin:.3rem 0 0;font-size:.7rem;color:var(--mf)}
-.sp{display:block;width:100%;height:2rem}
-.ac.rc{display:flex;align-items:center;gap:.75rem}
-.rg{--p:0;flex:none;width:4rem;height:4rem;border-radius:50%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(#ed7429 calc(var(--p)*1%),#e1eaea 0)}
-.rg::before{content:"";position:absolute;top:.42rem;right:.42rem;bottom:.42rem;left:.42rem;border-radius:50%;background:var(--card)}
-.rg b,.rg small{position:relative;line-height:1}.rg b{font-family:Sora,sans-serif;font-size:1.1rem}.rg small{font-size:.58rem;color:var(--mf)}
-.sb{display:flex;height:.5rem;border-radius:99px;overflow:hidden;background:#e1eaea}.sb i{display:block;background:#4bbb9f}.sb i+i{background:#ed7429}
-/* плитки машин */
-.mt{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
-.t1{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.5rem .45rem .75rem;gap:.35rem;border:1px solid var(--bd);border-radius:1rem;background:var(--card);cursor:pointer;font:inherit;color:inherit}
-.t1:hover{filter:brightness(.97)}.t1:active{transform:scale(.97)}
-.t1 b{font-family:Sora,sans-serif;font-size:1.3rem;line-height:1.1}
-.t1 small{max-width:100%;padding:0 .3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.74rem;font-weight:700;color:var(--mf)}.t1.on small{color:var(--pri)}.t1 small.wn{font-weight:600;color:var(--ink,var(--fg));opacity:.75}
-.t1 i{position:absolute;top:.55rem;right:.55rem;width:.6rem;height:.6rem;border-radius:50%;background:#53be70}
-.t1.on{background:#f5fafb;background:color-mix(in oklab,var(--pri) 5%,#fff);border-color:#88bec7;border-color:color-mix(in oklab,var(--pri) 45%,var(--bd))}
-.t1 em{position:absolute;left:0;bottom:0;height:.3rem;background:#ed7429}
-@keyframes tp{50%{opacity:.35}}
-.t1 .dm{position:relative;display:grid;place-items:center;width:4.2rem;aspect-ratio:1;margin:.1rem 0 .45rem;border:.34rem solid var(--sec);border-radius:99px;background:var(--mut);box-shadow:inset 0 0 0 1px var(--bd)}
-.t1 .dm b{font-size:1.45rem}
-.t1.on .dm{animation:bsh .35s linear infinite;border-color:#c6e2e6;border-color:color-mix(in oklab,var(--pri) 28%,#fff);background:#f1f8f9;background:color-mix(in oklab,var(--pri) 7%,#fff);color:var(--pri)}
-.t1.on .dm::after{content:"";position:absolute;top:-.34rem;right:-.34rem;bottom:-.34rem;left:-.34rem;border:.18rem solid transparent;border-top-color:var(--pri);border-radius:99px;animation:sp 3.2s linear infinite}
-@media(prefers-reduced-motion:reduce){.t1.on .dm,.t1.on .dm::after,.t1.on i{animation:none}}
-
-@media(min-width:768px){.ag{grid-template-columns:repeat(4,1fr)}}
-@media(min-width:520px){.mt{grid-template-columns:repeat(4,1fr)}}
-@media(min-width:800px){.mt{grid-template-columns:repeat(6,1fr)}}
-@media(max-width:380px){.ah .hv{font-size:1.8rem}}
-
-.pc{margin:.9rem 0 0;padding:.9rem 1rem;border:1px solid #98c5cc;border:1px solid color-mix(in oklab,var(--pri) 35%,var(--bd));border-radius:1rem;background:#f3f9fa;background:color-mix(in oklab,var(--pri) 6%,#fff)}
-.pc .pi{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.pc .pi b{font-family:Sora,sans-serif;font-size:1.15rem}.pc .pk{font-weight:800;color:var(--pri)}
-.pc .pbar{height:.7rem;margin:.7rem 0 .4rem;border-radius:99px;background:#dde7e7;overflow:hidden}.pc .pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--pri),#ed7429);transition:width .6s}
-.pc .pst{display:flex;justify-content:space-between;gap:.5rem;font-size:.78rem;color:var(--mf)}.pc .pst b{display:block;font-size:1rem;color:var(--fg)}
-.pc .pw{margin:.6rem 0 0;font-size:.8rem;color:var(--mf)}
-.pc .pch{margin:.7rem 0 0;padding:.6rem .7rem;border-radius:.7rem;background:#fff;font-size:.82rem}.pc .pch p{margin:0 0 .25rem;font-size:.68rem;font-weight:800;text-transform:uppercase;color:var(--mf)}
-.pc .pch div{display:flex;justify-content:space-between;gap:.5rem;padding:.12rem 0}
-.pc .btn{margin-top:.8rem;width:100%}
-
-.lrow{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1rem}
-.lw .lrow .btn{width:100%;min-width:0;height:3rem;margin:0;padding:0 .5rem;display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:1rem}.lw .lrow .btn svg{width:1.3rem;height:1.3rem;flex:none}
-.hm{display:grid;gap:1rem;grid-template-columns:1fr;margin-top:1rem}
-@media(min-width:700px){.hm{grid-template-columns:1fr 1fr}}
-.ht{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;text-align:center;min-height:38vh;min-height:38dvh;padding:1.5rem;border-radius:1rem;color:#fff;box-shadow:0 6px 18px rgb(0 0 0/.12);transition:transform .1s}
-.ht.ld{background:var(--pri)}.ht.ch{background:var(--ch)}
-.ht .hi{font-size:4.5rem;line-height:1}.ht b{font:800 1.8rem/1.15 Sora,Manrope,sans-serif}.ht small{font-size:1rem;opacity:.92}
-.ht:active{transform:scale(.985)}.ht.off{background:#d8e2e4;color:#68797e;box-shadow:none}
-.bk{margin-bottom:.75rem}
-
-/* значки (вместо эмодзи, которые не показываются на старых телефонах) */
-.ic{width:1.1em;height:1.1em;flex:none;vertical-align:-.2em}
-.qi .ic{width:1.35em;height:1.35em;vertical-align:middle}
-.ib .ic{width:1.3em;height:1.3em;vertical-align:middle}
-.ht .hi .ic{width:5.2rem;height:5.2rem;stroke-width:1.4;vertical-align:top}
-.ci .lt .ic,.lo-i .ic,.cn-lab .ic{width:1.15em;height:1.15em;vertical-align:middle}
-.ci.sm .lt .ic{width:1.3em;height:1.3em}
-.ci.sm{height:2.5rem}
-</style></head>
-<body><div id="app"><p class="hint" style="padding:1rem">Загрузка…</p></div>
-<script src="lite.js"></script>
+<title>Склад — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="mid"><p class="hint">Загрузка…</p></main>
 <script src="errbar.js"></script>
-<script src="kiosk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="scanner.js"></script><script src="report-calc.js"></script><script src="leftover.js"></script><script src="residents.js"></script><script src="wm.js"></script><script src="closing-dash.js"></script><script src="chem-stats.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="scanner.js"></script>
 <script>
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=n=>Num.fmt(n);   // без округления: 0,175 → «0,175», 0,350 → «0,35»
-const app=$('#app');
-const MON=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-let S=null,tab='all',timer=null,sel=null,isAdm=false;
-const who=id=>(id&&S.names[id])||'';
-const nextUrl=()=>{const n=q.get('next')||'';return /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n)?n:null;};
+const nextUrl = () => { const n = q.get('next') || ''; return /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n) ? n : null; };
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const tile = (href, icon, t, d, main) => `<a class="tile${main ? ' main' : ''}" href="${href}">${svg(icon)}<span><b>${t}</b><small>${d}</small></span></a>`;
 
-function loginView(){
-  clearInterval(timer);if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-  app.innerHTML=`<div class="lw"><div class="box"><img src="euss-logo.png" alt="EuSS"><h1>Вход</h1>
-  <form id="lf" autocomplete="off"><label>Логин<input id="em" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-  <label>Пароль<input id="pw" type="text" class="pwm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore required></label>
-  <p class="err" id="er" role="alert"></p><div class="lrow"><button class="btn p" id="go" type="submit">Войти</button><button class="btn qrb" id="qrb" type="button" aria-label="Войти по QR-коду" title="Войти по QR-коду"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v0M14 20h3M20 17v4M17 20h0"/></svg><span>По QR</span></button></div></form></div><p style="margin:1rem 0 0;text-align:center"><a class="lnk" href="hs/index.html">Перейти в HS: инвентарь и химикаты →</a></p></div>`;
-  $('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#go');b.disabled=true;$('#er').textContent='';
-    const{error}=await sb.auth.signInWithPassword({email:loginToEmail($('#em').value),password:pwFix($('#em').value,$('#pw').value)});
-    if(error){$('#er').textContent=/invalid/i.test(error.message)?'Неверный логин или пароль':error.message;b.disabled=false;return;}
-    const n=nextUrl();if(n){location.href=n;return;}start();};
-  const busy=t=>{let o=document.getElementById('qbusy');if(!o){document.head.insertAdjacentHTML('beforeend','<style>@keyframes qsp{to{transform:rotate(360deg)}}</style>');o=document.createElement('div');o.id='qbusy';o.setAttribute('role','status');o.style.cssText='position:fixed;top:0;right:0;bottom:0;left:0;z-index:350;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:rgb(255 255 255/.92);color:#002f3e;font:700 1.1rem Manrope,system-ui,sans-serif';o.innerHTML='<i style="width:3rem;height:3rem;border:.3rem solid #cfe3e6;border-top-color:#0097a8;border-radius:50%;animation:qsp .8s linear infinite"></i><span></span>';document.body.appendChild(o);}o.lastChild.textContent=t;return{set:x=>{o.lastChild.textContent=x;},end:()=>o.remove()};};
-  $('#qrb').onclick=()=>{
-    try{sb.functions.invoke('badge-login',{body:{code:'warmup'}}).then(()=>{},()=>{});}catch(e){}   // пока наводят камеру, функция на сервере уже просыпается
-    QrScan.open(async code=>{
-    const er=$('#er');er.style.color='var(--mf)';er.textContent='Входим…';const bz=busy('Входим…');
-    const{data,error}=await sb.functions.invoke('badge-login',{body:{code}});
-    const fail=m=>{bz.end();er.style.color='';er.textContent=m;};
-    if(error||!data||!data.token_hash){let m='Не удалось войти по QR';
-      try{const c=error&&error.context;
-        if(c&&typeof c.json==='function'){let j={};try{j=await c.json();}catch(e){}const st=c.status;
-          if(j&&j.error)m=j.error;
-          else if(st===404)m='Функция badge-login не найдена в Supabase: создайте её (Edge Functions) и нажмите Deploy';
-          else if(st===401||st===403)m='Функция не пропустила запрос: у badge-login отключите «Verify JWT» и повторите';
-          else m='Ошибка функции badge-login ('+(st||'?')+')'+(j&&(j.message||j.msg)?': '+(j.message||j.msg):'');}
-        else if(error)m='Нет связи с функцией badge-login: проверьте интернет и что функция создана и задеплоена';
-      }catch(e){}fail(m);return;}
-    const r=await sb.auth.verifyOtp({token_hash:data.token_hash,type:'magiclink'});
-    if(r.error){fail('Не удалось войти по QR: '+r.error.message);return;}
-    bz.set('Загружаем данные…');
-    const n=nextUrl();if(n){location.href=n;return;}await start();bz.end();
-  });};
-}
-
-async function loadAll(session){
-  const uid=session.user.id;
-  const[{data:pr},{data:forms},{data:acc},{data:can},{data:set},{data:wt},{data:ch},{data:rc}]=await Promise.all([
-    sb.from('profiles').select('role').eq('id',uid).maybeSingle(),
-    sb.from('forms').select('id,slug,name,type,sort_order').eq('archived',false).order('sort_order'),
-    sb.from('form_access').select('form_id,role').eq('user_id',uid),
-    sb.rpc('can_report'),
-    sb.from('settings').select('*'),
-    sb.from('wash_types').select('*').order('sort'),
-    sb.from('chemicals').select('*').order('sort'),
-    sb.from('recipes').select('*')]);
-  const g=k=>{const x=(set||[]).find(y=>y.key===k);return x?+x.value:null};
-  S={session,isSuper:pr?.role==='superadmin',forms:forms||[],acc:acc||[],can:!!can,tz:g('tz_offset')??5,st:g('shift_start')??6,
-     refs:{water:g('water_l')??55,washTypes:wt||[],chemicals:ch||[],recipes:rc||[]},loads:[],mach:[],changes:[],pool:null,names:{}};
-  const[adm]=await Promise.all([Residents.isAdmin(),loadLoads()]);isAdm=adm;   // всё параллельно: вход раньше ждал 6 запросов подряд
-}
-const shiftDate=()=>new Date(Date.now()+(S.tz-S.st)*3600e3).toISOString().slice(0,10);
-async function loadLoads(){
-  const d=shiftDate();
-  const[r,ms,c,lo,cn]=await Promise.all([
-    S.can?sb.rpc('report_loads',{d1:d,d2:d}):sb.from('loads').select('id,ts,shift_date,part,machine,wash_type_id,weight_kg,extras,finished_at,created_by').eq('shift_date',d).order('ts'),
-    sb.rpc('machine_status',{d}),                       // статус машин виден всем; до stage14.sql берём свои загрузки
-    S.can?sb.rpc('report_changes',{d1:d,d2:d}):Promise.resolve(null),
-    Leftover.fetch(),
-    S.isSuper?Leftover.fetchConnects(d):Promise.resolve(undefined)]);          // список подключений нужен только суперадмину (исправление дозатора)
-  S.loads=r.data||[];S.mach=ms.error?S.loads:(ms.data||[]);
-  if(c)S.changes=c.data||[];
-  S.pool=lo.rows;S.names=lo.names;S.poolErr=lo.error;S.conns=cn;
-}
-const roleOf=id=>S.isSuper?'admin':S.acc.find(a=>a.form_id===id)?.role;
-const canFill=f=>S.isSuper||(f.type==='laundry_load'?['worker','admin'].includes(roleOf(f.id)):['foreman','admin'].includes(roleOf(f.id)));
-
-function machines(){
-  const now=Date.now(),out=[];
-  for(let id=1;id<=12;id++){
-    const l0=S.mach.filter(l=>l.machine===id).sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
-    const last=l0?Object.assign({},S.loads.find(x=>x.id===l0.id)||{},l0):undefined;
-    let status='ready',left=null,w=null,ph=null;
-    if(last){w=S.refs.washTypes.find(x=>x.id===last.wash_type_id);
-      const end=new Date(last.ts).getTime()+WM.mins(w).total*60000;
-      if(!last.finished_at&&now<end){status='working';left=Math.max(1,Math.ceil((end-now)/60000));ph=WM.phase(w,new Date(last.ts).getTime(),now);}}
-    out.push({id,status,left,last,w,ph});
-  }
-  return out;
-}
-function metrics(ms){
-  const r=calcReport(S.loads,[],S.refs),own=S.can?'за смену':'ваши за смену';
-  const mk=(key,lo,hi,title)=>{
-    const g=r.groups[key],chem=g.chem.filter(c=>c.kind==='main').reduce((s,c)=>s+(c.theory?.l||0),0);
-    const work=ms.filter(m=>m.id>=lo&&m.id<=hi&&m.status==='working').length;
-    return{title,cards:[['Стирок',fmt(g.total),'',own,'m1'],['Вес',fmt(g.kg),'кг',own,'m2'],['Химия',fmt(chem,1),'л','по рецептам (теория)','m3'],['В работе',work+' / '+(hi-lo+1),'','сейчас','m4']]};
+function loginView() {
+  $('main').innerHTML = `<div class="lw"><div class="box"><img src="euss-logo.png" alt="EuSS"><h1>Вход в HS</h1><p class="hint">Инвентарь и химикаты</p>
+    <form id="lf"><label>Логин<input id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Пароль<input id="pw" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="er" role="alert"></p><div class="lrow"><button class="btn p" id="go" type="submit">Войти</button><button id="qrb" type="button">По QR</button></div></form></div><p style="margin-top:1rem;text-align:center"><a class="btn ghost" href="../index.html">← Перейти в прачечную</a></p></div>`;
+  const busy = on => { $('#go').disabled = $('#qrb').disabled = on; };
+  const say = t => { $('#er').textContent = t; };
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); busy(true); say('');
+    let error; for (const password of pwTry($('#pw').value)) { ({ error } = await sb.auth.signInWithPassword({ email: loginToEmail($('#em').value), password })); if (!error || !/invalid/i.test(error.message)) break; }
+    if (error) { say(/invalid/i.test(error.message) ? 'Неверный логин или пароль' : errText(error)); busy(false); return; }
+    idle.fresh = true; start();
   };
-  return{blocks:[mk('1_10',1,10,'Дозатор 1 · машины 1–10'),mk('11_12',11,12,'Дозатор 2 · машины 11–12')],total:{n:r.total,kg:r.kg}};
+  $('#qrb').onclick = () => QrScan.open(async code => {
+    busy(true); say('');
+    try {
+      const d = await callFn('hs-badge-login', { code });
+      must(await sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'magiclink' }));
+      idle.fresh = true; start();
+    } catch (e) { say(errText(e)); busy(false); }
+  });
 }
 
-
-// ---------- остатки химии и лента операций ----------
-const canConnect=()=>S.isSuper||S.forms.some(f=>f.type==='laundry_chem'&&canFill(f));
-function leftoverBlock(){
-  if(S.pool==null)return S.poolErr?'<p class="hint" style="margin:1rem 0 0">Остатки химии появятся после выполнения stage6.sql.</p>':'';
-  return `<section aria-label="Остатки химии"><p class="gl" style="color:var(--chd)">Остатки химии · в запасе</p><div id="lov">${Leftover.html(S.pool,S.refs.chemicals,S.names,{can:canConnect(),canWriteoff:S.isSuper,today:shiftDate()})}</div>${S.isSuper?`<div id="lofx">${Leftover.fixHtml(S.conns,S.refs.chemicals,S.names,{today:shiftDate(),tz:S.tz})}</div>`:''}</section>`;
-}
-function bindLeftover(){
-  const el=document.getElementById('lov');if(!el||S.pool==null)return;
-  const again=async()=>{await loadLoads();dashView();};
-  Leftover.bind(el,S.pool,S.refs.chemicals,S.names,{can:canConnect(),canWriteoff:S.isSuper,today:shiftDate()},again);
-  const fx=document.getElementById('lofx');if(fx&&S.conns)Leftover.fixBind(fx,S.conns,S.refs.chemicals,S.names,{today:shiftDate(),tz:S.tz},again);
-}
-// ---------- общая статистика за смену (только админы) ----------
-function shiftSeries(){
-  const hr=t=>(new Date(t+S.tz*3600e3).getUTCHours()-S.st+24)%24;
-  const n=Math.max(6,hr(Date.now())+1),c=Array(n).fill(0),k=Array(n).fill(0);
-  S.loads.forEach(l=>{const h=hr(new Date(l.ts).getTime());if(h<n){c[h]++;k[h]+=+l.weight_kg||0;}});
-  return{c,k};
-}
-const barsSvg=(a,col)=>{const mx=Math.max(1,...a),w=100/a.length;return `<svg viewBox="0 0 100 32" preserveAspectRatio="none" class="sp" aria-hidden="true">${a.map((v,i)=>{const h=v?Math.max(4,v/mx*30):2;return `<rect x="${(i*w+w*.15).toFixed(1)}" y="${(32-h).toFixed(1)}" width="${(w*.7).toFixed(1)}" height="${h.toFixed(1)}" rx="1.2" fill="${col}" opacity="${v?1:.25}"/>`;}).join('')}</svg>`;};
-const lineSvg=(a,col)=>{let t=0;const cum=a.map(v=>t+=v),mx=Math.max(1,t),d=cum.map((v,i)=>(i?'L':'M')+(i/(a.length-1||1)*100).toFixed(1)+' '+(30-v/mx*28).toFixed(1)).join('');return `<svg viewBox="0 0 100 32" preserveAspectRatio="none" class="sp" aria-hidden="true"><path d="${d}L100 32L0 32Z" fill="${col}" opacity=".15"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>`;};
-function adminSummary(people){
-  const r=calcReport(S.loads,[],S.refs),sr=shiftSeries();
-  const mainL=k=>r.groups[k].chem.filter(c=>c.kind==='main').reduce((s,c)=>s+(c.theory?.l||0),0);
-  const l1=mainL('1_10'),l2=mainL('11_12'),chL=l1+l2;
-  const chKg=r.groups.all.chem.filter(c=>c.kind==='main').reduce((s,c)=>s+(c.theory?.kg||0),0);
-  const work=machines().filter(m=>m.status==='working').length;
-  const has=Number.isFinite(people)&&people>0,per=v=>has?Num.fmt(v/people,2):'–';
-  const nPeople=people===undefined?'…':people==null?'не введено':fmt(people);
-  const p1=chL>0?l1/chL*100:50;
-  return `<section class="as" aria-label="Общая статистика"><p class="gl">Общая статистика за смену · видят только админы</p>
-  <div class="ah"><div><p class="l">Вес на 1 жителя</p><p class="hv">${per(r.kg)} ${has?'<small>кг</small>':''}</p>
-   <p class="hn">${has?'стирок на жителя: '+per(r.total)+' · химии: '+Num.fmt(chL*1000/people,1)+' мл':'введите число проживающих ниже'}</p></div>
-   <div class="hp"><p class="l">Проживающих</p><b>${nPeople}</b></div></div>
-  <div class="ag">
-   <article class="ac rc"><div class="rg" style="--p:${Math.round(work/12*100)}"><b>${work}</b><small>из 12</small></div><div><p class="l">В работе</p><p class="n">машин сейчас</p></div></article>
-   <article class="ac"><p class="l">Стирок всего</p><p class="v">${fmt(r.total)}</p>${barsSvg(sr.c,'var(--pri)')}<p class="n">по часам смены</p></article>
-   <article class="ac"><p class="l">Вес всего</p><p class="v">${fmt(r.kg)} <small>кг</small></p>${lineSvg(sr.k,'#4075aa')}<p class="n">нарастает за смену</p></article>
-   <article class="ac"><p class="l">Химия всего</p><p class="v">${fmt(chL,1)} <small>л</small></p><div class="sb" title="Дозатор 1 / Дозатор 2"><i style="width:${p1.toFixed(0)}%"></i><i style="width:${(100-p1).toFixed(0)}%"></i></div><p class="n">≈ ${fmt(chKg,1)} кг · Д1 ${fmt(l1,1)} / Д2 ${fmt(l2,1)} л</p></article>
-  </div></section>`;
-}
-function drawSummary(){const el=document.getElementById('asum');if(el)el.innerHTML=adminSummary(Residents.get(shiftDate()));}
-
-const meName=()=>{const n=S.names&&S.names[S.session.user.id];return n?String(n).trim():showLogin(S.session.user.email);};
-const meIni=n=>{const w=String(n).trim().split(/\s+/).filter(Boolean);return(w.length>1?w[0][0]+w[1][0]:String(n).slice(0,2)).toUpperCase();};
-const isStaffHome=()=>!isAdm&&!S.isSuper;
-const inLaundry=()=>location.hash==='#laundry';
-function route(){if(isStaffHome()&&!inLaundry())homeView();else dashView();}
-window.addEventListener('hashchange',()=>{if(S){sel=null;route();}});
-
-function homeView(){
-  const em=meName(),ini=meIni(em);
-  const fc=S.forms.find(f=>f.type==='laundry_chem'&&canFill(f)),fl=S.forms.find(f=>f.type==='laundry_load'&&canFill(f));
-  const tile=(cls,ico,t,sub,href)=>href?`<a class="ht ${cls}" href="${href}"><span class="hi">${ico}</span><b>${t}</b><small>${sub}</small></a>`
-    :`<div class="ht off" aria-disabled="true"><span class="hi">${ico}</span><b>${t}</b><small>Нет доступа</small></div>`;
-  const rep=S.can?[['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>','Бланк за смену','Проверить и подготовить отчёт','blank.html'],['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6M2 20.5h20"/></svg>','Отчёт по сменам','Теория и факт по химии','report.html'],['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>','Журнал','Все операции','journal.html'],['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 21h10M4 7h16"/><path d="M4 7l-2.5 6.5a3 3 0 0 0 5 0zM20 7l-2.5 6.5a3 3 0 0 0 5 0z"/></svg>','Отчёт по закрытиям','Замеры, эталон, динамика','closings-report.html']]:[];
-  app.innerHTML=`
-  <header class="hd"><div><div class="lg"><img src="euss-logo.png" alt="EuSS"><span class="sep hide-s"></span><span class="sub">Прачечная</span></div>
-   <div class="me"><div class="t hide-s"><p>${esc(em)}</p></div><div class="av">${esc(ini)}</div><button class="ib" id="out" aria-label="Выйти" title="Выйти"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg></button></div></div></header>
-  <main>${!fl&&!fc?'<p class="hint" style="padding-top:1rem">Вам пока не выдан доступ ни к одному бланку. Обратитесь к суперадмину.</p>':''}<div class="hm">${tile('ld','<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="13.5" r="4.6"/><path d="M8.7 13.5c1.1-1 2.2 1 3.3 0s2.2 1 3.3 0"/><path d="M7 6h.01M10 6h.01M14 6h4"/></svg>','Загрузка белья','Машины и запись загрузки',fl?'#laundry':'')}${tile('ch','<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5v3h-5z"/><path d="M8.5 5.5h7l2 3.2v10.8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8.7z"/><rect x="8.5" y="12" width="7" height="5" rx="1"/></svg>','Загрузка химиката','Замена бутыли с химией',fc?'form.html?f='+encodeURIComponent(fc.slug):'')}</div>
-  ${rep.length?`<p class="gl" style="margin-top:1.5rem">Отчёты и журнал</p><div class="qg" style="margin-top:.25rem">${rep.map(a=>`<a class="qa" href="${a[3]}"><span class="qi">${a[0]}</span><span><b>${esc(a[1])}</b><small>${esc(a[2])}</small></span><span>→</span></a>`).join('')}</div>`:''}
-  </main><div id="ovl"></div>`;
-  $('#out').onclick=async()=>{await sb.auth.signOut();Residents.reset();isAdm=false;loginView();};
+async function home() {
+  header('Склад');
+  const d = isoDay(), rows = await fetchAll(() => sb.from('hs_issues').select('id,batch').eq('day', d).is('cancelled_at', null));
+  $('main').innerHTML = `<div class="top"><p class="eb">${ruDay(d)}</p><h1>${esc(ME.name)}</h1></div>
+    <p class="hint">${ME.admin ? 'Сегодня выдано' : 'Вы выдали сегодня'}: выдач ${new Set(rows.map(r => r.batch)).size}, позиций ${rows.length}</p>
+    <div class="tiles">
+    ${tile('issue.html', '<path d="M12 5v14M5 12h14"/>', 'Выдать', 'Что, кому и на какой объект', true)}
+    ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Все выдачи, поиск и отмена' : 'Ваши выдачи и отмена за сегодня')}
+    ${ME.admin ? tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Сколько, кому и куда выдали, Excel')
+      + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, объекты, получатели') : ''}
+    ${ME.sup ? tile('users.html', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', 'Сотрудники', 'Доступ, роли и пароли')
+      + tile('badges.html', '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 20h1"/>', 'Бейджи QR', 'Печать и отзыв бейджей') : ''}</div>`;
 }
 
-function dashView(){
-  const ms=machines(),em=meName(),ini=meIni(em);
-  const loc=new Date(Date.now()+S.tz*3600e3),first=S.forms.find(f=>f.type==='laundry_load'&&canFill(f)),firstChem=S.forms.find(f=>f.type==='laundry_chem'&&canFill(f));
-  const hh=n=>String(n).padStart(2,'0'),acts=[];
-  S.forms.filter(canFill).forEach(f=>acts.push([f.type==='laundry_chem'?'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5v3h-5z"/><path d="M8.5 5.5h7l2 3.2v10.8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8.7z"/><rect x="8.5" y="12" width="7" height="5" rx="1"/></svg>':'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',f.name,f.type==='laundry_chem'?'Замена химии':'Загрузка белья','form.html?f='+encodeURIComponent(f.slug),f.type==='laundry_chem'?'ch':'',0]));
-  if(S.can){acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>','Бланк за смену','Проверить и подготовить отчёт','blank.html','',1]);acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6M2 20.5h20"/></svg>','Отчёт по сменам','Теория и факт по химии','report.html','',1]);acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>','Журнал','Все операции: кто что добавил, исправил и удалил','journal.html','',1]);acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 21h10M4 7h16"/><path d="M4 7l-2.5 6.5a3 3 0 0 0 5 0zM20 7l-2.5 6.5a3 3 0 0 0 5 0z"/></svg>','Отчёт по закрытиям','Точный факт по замерам, эталон, динамика','closings-report.html','',1]);}
-  if(isAdm||S.isSuper)acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 21h10M4 7h16"/><path d="M4 7l-2.5 6.5a3 3 0 0 0 5 0zM20 7l-2.5 6.5a3 3 0 0 0 5 0z"/></svg>','Закрытие','Замер остатков, закрыть месяц или прошедшие смены','closing.html','',1]);
-  if(S.isSuper){acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>','Настройки','Химия, рецепты, бланки','settings.html','',2]);acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>','Пользователи','Создать и выдать доступ','admin.html','',2]);acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14h1M14 20h3M20 17v4M17 20h.01"/></svg>','Бейджи QR','Вход по QR: создать и распечатать','badges.html','',2]);
-    S.forms.forEach(f=>acts.push(['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14h1M14 20h3M20 17v4M17 20h.01"/></svg>','QR: '+f.name,'Печать QR-кода','qr.html?f='+encodeURIComponent(f.slug),'',2]));}
-  const vis=ms.filter(m=>tab==='all'||(tab==='main'?m.id<=10:m.id>=11));
-  const T=[['all','Все машины'],['main','Дозатор 1 · 1–10'],['extra','Дозатор 2 · 11–12']];
-  app.innerHTML=`
-  <header class="hd"><div><div class="lg"><img src="euss-logo.png" alt="EuSS"><span class="sep hide-s"></span><span class="sub">Панель смены</span></div>
-   <div class="me"><div class="t hide-s"><p class="eb">Смена ${hh(S.st)}:00–${hh(S.st)}:00</p><p>${esc(em)}${S.isSuper?' · суперадмин':''}</p></div>
-   <div class="av">${esc(ini)}</div><button class="ib" id="out" aria-label="Выйти" title="Выйти"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg></button></div></div></header>
-  <main><div class="top"><div><p class="eb">Сегодня, ${loc.getUTCDate()} ${MON[loc.getUTCMonth()]}</p><h1>Обзор текущей смены</h1></div>
-   <div class="acts">${isStaffHome()?'<a class="btn" href="#" id="bkh">← Главная</a>':''}${first?`<a class="btn p" href="form.html?f=${encodeURIComponent(first.slug)}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="13.5" r="4.6"/><path d="M8.7 13.5c1.1-1 2.2 1 3.3 0s2.2 1 3.3 0"/><path d="M7 6h.01M10 6h.01M14 6h4"/></svg> Загрузка белья</a>`:''}${firstChem?`<a class="btn c" href="form.html?f=${encodeURIComponent(firstChem.slug)}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5v3h-5z"/><path d="M8.5 5.5h7l2 3.2v10.8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8.7z"/><rect x="8.5" y="12" width="7" height="5" rx="1"/></svg> Замена химии</a>`:''}</div></div>
-  ${isAdm?'<div id="asum"></div>':''}
-  ${isAdm||S.isSuper?'<div id="cmo"></div><div id="clp"></div>':''}
-  <section><div class="sh"><div><h2>Стиральные машины</h2><p>Нажмите на машину, чтобы открыть запись</p></div>
-   <div class="tabs" role="tablist">${T.map(([id,l])=>`<button role="tab" aria-selected="${tab===id}" data-t="${id}">${l}</button>`).join('')}</div></div>
-   <div class="mt">${vis.map(m=>{const on=m.status==='working',pr=on&&WM.mins(m.w).total?Math.min(100,Math.max(0,(1-m.left/WM.mins(m.w).total)*100)):0;return `<button class="t1 ${on?'on':''}" data-m="${m.id}" aria-label="Машина ${m.id}: ${on?'стирка, осталось '+m.left+' мин':'свободна'}">${WM.html({n:m.id,on,left:m.left,ph:m.ph})}<small class="wn">${on?WM.chip(m.w)+esc(m.w?.name||'Стирка')+(m.ph&&m.ph.multi?' · '+m.ph.label.toLowerCase():''):'свободна'}</small>${on?`<em style="width:${pr.toFixed(0)}%"></em>`:''}</button>`;}).join('')}</div></section>
-  ${isAdm?'<div id="rsd"></div>':''}
-  ${(()=>{const M=metrics(ms);return leftoverBlock()+M.blocks.map(b=>`<section aria-label="${esc(b.title)}"><p class="gl">${esc(b.title)}</p><div class="mg">${b.cards.map(([l,v,u,n,c])=>`<article class="m ${c}"><p class="l">${l}</p><p class="v">${v} ${u?`<small>${u}</small>`:''}</p><p class="n">${n}</p></article>`).join('')}</div></section>`).join('')+`<p class="hint" style="margin:.75rem 0 0">Всего по двум дозаторам: ${fmt(M.total.n)} стирок · ${fmt(M.total.kg)} кг</p>`;})()}
-  ${acts.length?`<section aria-label="Разделы сайта">${[['Записи смены',0],['Отчёты и журнал',1],['Администрирование',2]].map(([t,g],k,all)=>{const l=acts.filter(a=>a[5]===g);return l.length?`<p class="gl">${t}</p><div class="qg" style="margin-top:.25rem;padding-bottom:.5rem">${l.map(a=>`<a class="qa ${a[4]||''}" href="${a[3]}"><span class="qi">${a[0]}</span><span><b>${esc(a[1])}</b><small>${esc(a[2])}</small></span><span>→</span></a>`).join('')}</div>`:''}).join('')}</section>`
-   :'<p class="hint">Вам пока не выдан доступ ни к одному бланку. Обратитесь к суперадмину.</p>'}
-  </main><div id="ovl"></div>`;
-  $('#out').onclick=async()=>{await sb.auth.signOut();Residents.reset();isAdm=false;loginView();};
-  const bk=$('#bkh');if(bk)bk.onclick=e=>{e.preventDefault();location.hash='';};
-  // Сначала вкладки и машины: нажатия не должны зависеть от остальных блоков страницы.
-  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;dashView();});
-  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=+b.dataset.m;panel(ms.find(m=>m.id===sel),first);});
-  // Каждый блок отдельно: если один упал, остальные и вся страница продолжают работать, а ошибка видна в красной полосе.
-  const safe=(n,f)=>{try{f();}catch(e){console.error(n,e);if(window.ErrBar)ErrBar.show('Блок «'+n+'»: '+e.message);}};
-  safe('остатки химии',()=>bindLeftover());
-  if(isAdm||S.isSuper){
-    safe('за этот месяц',()=>ChemStats.mountMonth($('#cmo'),{tz:S.tz,st:S.st,refs:S.refs||null}));
-    safe('закрытие',()=>ClosingDash.mount($('#clp'),{tz:S.tz,st:S.st,refs:S.refs||null}));}
-  if(isAdm){
-    safe('сводка',()=>drawSummary());
-    safe('резиденты',()=>Residents.mount($('#rsd'),shiftDate(),{today:shiftDate(),toast,onValue:drawSummary}));}
-  if(sel){const m=ms.find(m=>m.id===sel);if(m)panel(m,first);}
-}
-
-function chemBlock(l){
-  const rows=calcReport([l],[],S.refs).groups.all.chem.map(c=>{const ref=S.refs.chemicals.find(x=>x.id===c.id)||{};
-    const g=c.kind==='extra'&&ref.per_unit_unit==='g',v=g?c.theory?.kg:c.theory?.l;return v>0?`<div><span>${esc(c.name)}</span><b>${fmt(v,3)} ${g?'кг':'л'}</b></div>`:'';}).join('');
-  return rows?`<div class="pch"><p>Химия по рецепту (теория)</p>${rows}</div>`:'';
-}
-function panel(m,first){
-  clearInterval(window.__ptm);
-  const canFin=S.can||(m.last&&m.last.created_by===S.session.user.id);
-  const l=m.last,busy=m.status==='working',wt=S.refs.washTypes.filter(x=>!x.hidden),ex=S.refs.chemicals.filter(c=>c.kind==='extra');
-  const hhmm=ts=>new Date(new Date(ts).getTime()+S.tz*3600e3).toISOString().slice(11,16);
-  let w=null;
-  $('#ovl').innerHTML=`<div class="ov" id="bg"><section class="pn" role="dialog" aria-modal="true" aria-label="Машина ${m.id}">
-   <div class="ph"><div><p class="eb">${busy?'Стирка идёт':'Свободна'}</p><h2>Машина ${String(m.id).padStart(2,'0')}</h2><p>${m.id<=10?'Основной дозатор · 1–10':'Отдельный дозатор · 11–12'}</p></div><button class="ib" id="cl" aria-label="Закрыть">✕</button></div>
-   ${busy?`<div class="pc"><div class="pi"><b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="13.5" r="4.6"/><path d="M8.7 13.5c1.1-1 2.2 1 3.3 0s2.2 1 3.3 0"/><path d="M7 6h.01M10 6h.01M14 6h4"/></svg> ${WM.chip(m.w)}${esc(m.w?.name||'Загрузка')}</b><span class="pk">${fmt(l.weight_kg,1)} кг</span></div>
-   <div class="pbar"><i id="pbi"></i></div>
-   <div class="pst"><span>Начало<b>${hhmm(l.ts)}</b></span><span>Прошло<b id="ppc">0%</b></span><span>Осталось<b id="plf">${m.left} мин</b></span><span>Конец<b>${hhmm(new Date(new Date(l.ts).getTime()+WM.mins(m.w).total*60000))}</b></span></div>
-   ${m.ph&&m.ph.multi?'<p class="pw" id="pph">Этап: '+m.ph.label+'</p>':''}
-   ${who(l.created_by)?`<p class="pw">Загрузил: ${esc(who(l.created_by))}</p>`:''}${chemBlock(l)}
-   ${canFin?'<button class="btn p" id="fin">✓ Постиралось</button>':'<p class="pw">Отметить «Постиралось» может тот, кто загрузил, или бригадир.</p>'}</div>`:''}
-   ${first?`<h3>${busy?'Следующая стирка':'Вид стирки'}</h3>
-   <div class="wl" id="wl">${wt.map(x=>`<button data-v="${x.id}" style="--k:${WM.kind(x).color}"><span>${WM.chip(x)}${esc(x.name)}</span>${(()=>{const q=WM.mins(x);return q.total?`<small>${q.total} мин${q.fill||q.dry?` (${q.fill}+${q.wash}+${q.dry})`:''}</small>`:''})()}</button>`).join('')}</div>
-   <h3>Вес, кг</h3><div class="kgr"><button id="mi" aria-label="Меньше">−</button><input id="kg" type="number" inputmode="decimal" min="0" step="any" value="25"><button id="pl" aria-label="Больше">+</button></div>
-   ${ex.length?`<h3>Дополнительно, количество (шт)</h3><p class="hint" id="aex" hidden></p><div class="xg">${ex.map(x=>{const u=+x.per_unit||0,un=x.per_unit_unit==='g'?'г':'мл';return`<div class="xr"><span class="xn">${esc(x.name)}</span><div class="xk"><button type="button" data-xm="${x.id}" aria-label="Меньше: ${esc(x.name)}">−</button><input type="text" readonly inputmode="none" tabindex="-1" aria-label="${esc(x.name)}, шт" data-x="${x.id}" data-u="${u}" data-un="${un}" value="0"><button type="button" data-xp="${x.id}" aria-label="Больше: ${esc(x.name)}">+</button></div><small class="xs">1 шт = ${u} ${un}</small></div>`;}).join('')}</div>`:''}
-   <button class="btn p wide" id="save">${busy?'Записать и начать следующую':'Записать загрузку'}</button>`
-   :'<p class="hint" style="margin-top:1rem">Нет доступа к бланку загрузки.</p>'}</section></div>`;
-  const close=()=>{clearInterval(window.__ptm);sel=null;$('#ovl').innerHTML='';document.onkeydown=null;};
-  document.onkeydown=e=>{if(e.key==='Escape')close();};
-  $('#cl').onclick=close;$('#bg').onmousedown=e=>{if(e.target.id==='bg')close();};
-  const fin=async()=>{const{error}=await sb.rpc('finish_load',{p_id:l.id});if(error){toast('Не удалось: '+error.message);return false;}return true;};
-  if($('#fin'))$('#fin').onclick=async()=>{$('#fin').disabled=true;if(await fin()){await loadLoads();toast('Машина '+m.id+' свободна');dashView();}else $('#fin').disabled=false;};
-  if(busy&&$('#pbi')){const t0=new Date(l.ts).getTime(),tot=WM.mins(m.w).total*60000,tick=()=>{const now=Date.now(),pc=tot>0?Math.min(100,Math.max(0,(now-t0)/tot*100)):0,lf=Math.max(0,Math.ceil((t0+tot-now)/60000));
-    if($('#pbi'))$('#pbi').style.width=pc+'%';if($('#ppc'))$('#ppc').textContent=Math.round(pc)+'%';if($('#plf'))$('#plf').textContent=lf>0?lf+' мин':'время вышло';if($('#pph')){const q=WM.phase(m.w,t0,now);$('#pph').textContent='Этап: '+q.label;}};
-    tick();window.__ptm=setInterval(tick,15000);}
-  if(!first)return;
-  // доп химикаты: только кнопки − / +, шаг 1 шт; режим с «авто-набором» (например, Порошок) сам ставит числа
-  const xUpd=i=>{const n=+i.value||0,u=+i.dataset.u;i.closest('.xr').querySelector('.xs').textContent=n>0?n+' шт × '+u+' = '+fmt(n*u)+' '+i.dataset.un:'1 шт = '+u+' '+i.dataset.un;};
-  document.querySelectorAll('[data-xm],[data-xp]').forEach(b=>b.onclick=()=>{const i=b.closest('.xr').querySelector('[data-x]'),n=+i.value||0;i.value=b.hasAttribute('data-xp')?Math.min(99,n+1):Math.max(0,n-1);xUpd(i);});
-  let autoOn=false;
-  const applyAuto=wid=>{
-    const ws=wt.find(x=>x.id===wid),ae=ws&&ws.auto_extras&&typeof ws.auto_extras==='object'?ws.auto_extras:{},has=Object.values(ae).some(v=>+v>0),note=$('#aex');
-    if(!has){if(autoOn){document.querySelectorAll('[data-x]').forEach(i=>{i.value=0;xUpd(i);});}autoOn=false;if(note)note.hidden=true;return;}
-    const parts=[];
-    document.querySelectorAll('[data-x]').forEach(i=>{const n=Math.max(0,Math.min(99,Math.round(+ae[i.dataset.x]||0)));i.value=n;xUpd(i);if(n>0)parts.push(i.closest('.xr').querySelector('.xn').textContent+' '+n);});
-    autoOn=true;if(note){note.textContent='Режим «'+ws.name+'» поставил: '+parts.join(', ')+'. Остальные 0. Можно изменить кнопками − и +.';note.hidden=false;}
-  };
-  $('#wl').onclick=e=>{const b=e.target.closest('button');if(!b)return;w=+b.dataset.v;$('#wl').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));applyAuto(w);};
-  $('#mi').onclick=()=>$('#kg').value=Math.max(0,(+$('#kg').value||0)-1);
-  $('#pl').onclick=()=>$('#kg').value=(+$('#kg').value||0)+1;
-  $('#save').onclick=async()=>{
-    if(!w){toast('Выберите вид стирки');return;}
-    const kgv=+$('#kg').value;if(!(kgv>0)){toast('Укажите вес белья в килограммах');return;}
-    if(kgv>100&&!confirm('Вес '+kgv+' кг. Это точно верно?'))return;
-    const b=$('#save');b.disabled=true;
-    if(busy&&!await fin()){b.disabled=false;return;}
-    const extras={};document.querySelectorAll('[data-x]').forEach(i=>{if(+i.value>0)extras[i.dataset.x]=+i.value;});
-    const{error}=await sb.from('loads').insert({form_id:first.id,machine:m.id,wash_type_id:w,weight_kg:kgv,extras});
-    if(error){toast('Не сохранено: '+error.message);b.disabled=false;return;}
-    sel=null;await loadLoads();dashView();toast('Машина '+m.id+': загрузка записана');
-  };
-}
-
-async function start(){
-  const{data:{session}}=await sb.auth.getSession();
-  if(!session)return loginView();
-  const n=nextUrl();if(n){location.replace(n);return;}
-  try{await loadAll(session);}catch(e){app.innerHTML='<p class="err" style="padding:1rem">Не удалось загрузить данные: '+esc(e.message)+'</p>';return;}
-  route();
-  clearInterval(timer);
-  let k=0;timer=setInterval(async()=>{if(document.hidden)return;if(isStaffHome()&&!inLaundry())return;if(++k%2===0)await loadLoads();if(!sel&&!Residents.busy())dashView();},window.pollMs?pollMs(30000):30000);
+async function start() {
+  try {
+    const me = await loadMe();
+    if (!me) { loginView(); return; }
+    if (me.none) {
+      header('Склад'); $('main').innerHTML = '<div class="top"><h1>Нет доступа</h1></div><p class="hint">Этому аккаунту не выдан доступ к HS. Обратитесь к суперадмину.</p>'; return;
+    }
+    const n = nextUrl(); if (n) { location.replace(n); return; }
+    await home();
+  } catch (e) { fail(e); }
 }
 start();
-</script><script src="compat.js"></script>
-<script src="idle.js"></script>
+</script>
 <script src="pwa.js"></script>
 </body></html>
