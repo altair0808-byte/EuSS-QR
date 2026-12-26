@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Склад — EuSS HS</title>
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
-<body><main class="mid"><div class="top"><h1>Остатки на складе</h1></div>
+<body><main class="mid"><div class="top"><h1>Остатки на складе</h1><button type="button" id="xl">Excel за месяц</button></div>
 <div class="seg" id="md"><button type="button" data-v="list" class="on" aria-pressed="true">Остатки</button><button type="button" data-v="in" aria-pressed="false">Приход</button><button type="button" data-v="count" aria-pressed="false">Пересчёт</button><button type="button" data-v="off" aria-pressed="false">Списание</button></div>
 <p class="hint" id="tip" style="margin-top:.6rem"></p>
 <div class="kpi" id="kp"></div>
@@ -17,7 +18,7 @@
 <div class="bar" id="br" hidden><p class="err" id="er" role="alert"></p><button class="go" id="go" type="button"></button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="xlsx-writer.js"></script><script src="excel.js"></script>
 <script>
 let items = [], cats = [], mode = 'list', cat = '', state = '', batch = '';
 const val = new Map();   // item_id -> число, введённое в текущем режиме
@@ -68,6 +69,7 @@ $('#go').onclick = () => {
       batch = newBatch(); val.clear(); $('#nt').value = ''; d.close(); toast(OPS[mode] + (mode === 'off' ? ' сохранено' : ' сохранён') + ', позиций: ' + n); await load(); scrollTo(0, 0); }
     catch (e) { d.querySelector('.err').textContent = errText(e); go.disabled = false; } };
 };
+$('#xl').onclick = async e => { const b = e.currentTarget, t = isoDay(); b.disabled = true; try { await HsExcel.stock(t.slice(0, 8) + '01', t); } catch (x) { toast(errText(x)); } b.disabled = false; };
 async function load() {
   const [i, c] = await Promise.all([fetchAll(() => sb.from('hs_items').select('*').eq('archived', false)), fetchAll(() => sb.from('hs_cats').select('*'))]);
   cats = c.sort((a, b) => (a.kind < b.kind) - (a.kind > b.kind) || a.sort - b.sort || a.id - b.id); items = i.sort((a, b) => a.sort - b.sort || a.id - b.id); draw();

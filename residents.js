@@ -26,14 +26,14 @@ const Residents = (() => {
     if (document.getElementById('rs-css')) return;
     const s = document.createElement('style'); s.id = 'rs-css';
     s.textContent = `
-.rs-c{--ik:var(--ink,var(--fg,#123));--ln:var(--ln,var(--bd,#d6e3e6));--mu:var(--mf,var(--mut,#566));--pr:var(--ac,var(--pri,#2aa3b5));margin:1rem 0;padding:.9rem 1rem;border:1px solid var(--ln);border-left:5px solid var(--pr);border-radius:.5rem;background:#fff;color:var(--ik);box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.rs-c{--ik:var(--ink,var(--fg,#123));--ln:var(--ln,var(--bd,#d6e3e6));--mu:var(--mf,var(--mut,#566));--pr:var(--ac,var(--pri,#2aa3b5));margin:1rem 0;padding:.9rem 1rem;border:1px solid var(--ln);border-left:5px solid var(--pr);border-radius:.5rem;background:var(--card,#fff);color:var(--ik);box-shadow:0 1px 2px rgb(0 0 0/.05)}
 .rs-c *{box-sizing:border-box}
 .rs-k{margin:0;font-size:.7rem;font-weight:800;text-transform:uppercase;color:var(--pr)}
 .rs-c h3{margin:.15rem 0 0;font-family:Sora,Manrope,sans-serif;font-size:1.05rem;text-transform:none;color:var(--ik)}
 .rs-c small{display:block;margin-top:.15rem;font-size:.78rem;color:var(--mu)}
 .rs-r{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.75rem}
 .rs-f{display:flex;gap:.5rem;align-items:center}
-.rs-f input{width:6.5rem;height:3rem;padding:0 .6rem;border:1px solid var(--ln);border-radius:.5rem;font:inherit;font-size:1.25rem;font-weight:700;text-align:center;background:#fff;color:var(--ik)}
+.rs-f input{width:6.5rem;height:3rem;padding:0 .6rem;border:1px solid var(--ln);border-radius:.5rem;font:inherit;font-size:1.25rem;font-weight:700;text-align:center;background:var(--card,#fff);color:var(--ik)}
 .rs-f input:focus-visible{outline:2px solid var(--pr);outline-offset:1px}
 .rs-f button{min-height:3rem;padding:0 1.1rem;border:0;border-radius:.5rem;background:var(--pr);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .rs-f button:disabled{opacity:.5;cursor:default}

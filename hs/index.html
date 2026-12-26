@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Склад — EuSS HS</title>
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
@@ -49,6 +50,7 @@ async function home() {
     ${tile('issue.html', '<path d="M12 5v14M5 12h14"/>', 'Выдать', 'Что, кому и на какой объект', true)}
     ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Выдачи, приход, списания, отмены' : 'Ваши выдачи и отмена за сегодня')}
     ${ME.admin ? tile('stock.html', '<path d="M3 9l9-6 9 6v12H3zM8 21v-8h8v8M8 17h8"/>', 'Склад', 'Остатки, приход, пересчёт, списание') + tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Статистика, история по людям и предметам, Excel')
+      + tile('load.html', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', 'Жители и площадь', 'Нагрузка на работника ГУ и закономерности')
       + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, фото, категории, получатели') : ''}
     ${ME.sup ? tile('users.html', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', 'Сотрудники', 'Доступ, роли и пароли')
       + tile('badges.html', '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 20h1"/>', 'Бейджи QR', 'Печать и отзыв бейджей') : ''}</div>`;

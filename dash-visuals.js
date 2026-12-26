@@ -63,7 +63,7 @@ const Vis = (() => {
 .cn-liq.z{opacity:0}
 .cn-tk i{position:absolute;right:0;width:.5rem;height:2px;background:rgb(0 0 0/.2);z-index:2}
 .cn-tk i:nth-child(1){bottom:25%}.cn-tk i:nth-child(2){bottom:50%}.cn-tk i:nth-child(3){bottom:75%}
-.cn-lab{position:absolute;left:50%;top:50%;z-index:3;display:grid;place-items:center;width:68%;aspect-ratio:1/1.05;transform:translate(-50%,-50%);overflow:hidden;border-radius:.5rem;background:#fff;box-shadow:0 2px 8px rgb(0 0 0/.22)}
+.cn-lab{position:absolute;left:50%;top:50%;z-index:3;display:grid;place-items:center;width:68%;aspect-ratio:1/1.05;transform:translate(-50%,-50%);overflow:hidden;border-radius:.5rem;background:var(--card,#fff);box-shadow:0 2px 8px rgb(0 0 0/.22)}
 .cn-lab b{font-family:Sora,sans-serif;font-size:1.8rem;color:hsl(var(--h) 45% 32%)}
 .cn-lab img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;padding:.2rem;object-fit:contain;background:#fff}
 .cn-sh{position:absolute;left:.35rem;top:.7rem;bottom:.8rem;z-index:4;width:.3rem;border-radius:99px;background:linear-gradient(#fffc,#fff3)}

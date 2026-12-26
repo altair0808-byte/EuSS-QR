@@ -17,7 +17,7 @@ const Fb = (() => {
 @keyframes fbdraw{to{stroke-dashoffset:0}}
 @keyframes fbout{to{opacity:0;transform:scale(.92)}}
 .fber{position:fixed;top:0;right:0;bottom:0;left:0;z-index:410;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgb(10 40 55/.5)}
-.fber section{width:100%;max-width:22rem;padding:1.4rem 1.25rem 1.1rem;border-radius:1rem;background:#fff;color:#123;text-align:center;box-shadow:0 20px 50px rgb(0 0 0/.35);animation:fbpop .28s ease-out both}
+.fber section{width:100%;max-width:22rem;padding:1.4rem 1.25rem 1.1rem;border-radius:1rem;background:var(--card,#fff);color:#123;text-align:center;box-shadow:0 20px 50px rgb(0 0 0/.35);animation:fbpop .28s ease-out both}
 .fber .fbx{width:3.6rem;height:3.6rem;margin:0 auto .6rem;border-radius:50%;background:#d92d20;display:flex;align-items:center;justify-content:center}
 .fber .fbx svg{width:1.9rem;height:1.9rem}.fber .fbx path{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round}
 .fber h2{margin:0;font-size:1.25rem}.fber p{margin:.45rem 0 0;font-size:.92rem;color:#455}

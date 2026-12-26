@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Бланк за смену — EuSS</title>
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2aa3b5">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="favicon.png" type="image/png"><link rel="stylesheet" href="style.css"><style>
 /* бланк за смену: спокойный вид таблиц */
-.sum{display:grid;grid-template-columns:repeat(4,1fr);margin-top:.75rem;border:1px solid var(--ln);border-radius:var(--r);background:#fff;box-shadow:var(--sh)}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);margin-top:.75rem;border:1px solid var(--ln);border-radius:var(--r);background:var(--card,#fff);box-shadow:var(--sh)}
 .sum>div{padding:.7rem .9rem;min-width:0}.sum>div+div{border-left:1px solid var(--ln)}
 .sum span{display:block;font-size:.68rem;font-weight:800;text-transform:uppercase;color:var(--mut)}
 .sum b{display:block;margin-top:.1rem;font-family:Sora,Manrope,sans-serif;font-size:1.35rem;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -20,14 +21,14 @@
 @media(max-width:639px){.sum{grid-template-columns:1fr 1fr}.sum>div:nth-child(3){border-left:0}.sum>div:nth-child(n+3){border-top:1px solid var(--ln)}.sum b{font-size:1.15rem}}
 .okl{margin:.6rem 0 0;font-size:.82rem;color:var(--mut)}.okl::before{content:"✓ ";color:var(--good);font-weight:800}
 details.cx{margin:.6rem 0 0;border:1px solid #e2b296;border:1px solid color-mix(in oklab,#ed7429 45%,var(--ln));border-radius:var(--r);background:#fff6f1;background:color-mix(in oklab,#ed7429 7%,#fff)}
-details.cx.bad{border-color:#e39e95;border-color:color-mix(in oklab,var(--bad) 40%,var(--ln));background:#fff5f4;background:color-mix(in oklab,var(--bad) 5%,#fff)}
+details.cx.bad{border-color:#e39e95;border-color:color-mix(in oklab,var(--bad) 40%,var(--ln));background:#fff5f4;background:color-mix(in oklab,var(--bad) 5%,var(--card,#fff))}
 details.cx>summary{padding:.6rem .9rem;cursor:pointer;font-size:.88rem;font-weight:700;list-style:none}
 details.cx>summary::-webkit-details-marker{display:none}
 details.cx>div{padding:.1rem .9rem .6rem;font-size:.85rem}details.cx>div+div{border-top:1px dashed var(--ln);padding-top:.5rem}
 details.cx span{display:block;color:var(--mut);font-size:.8rem}
 .tabs2{margin-top:1rem}.tabs2 button{flex:1 1 auto}
 .pn2{margin-top:.75rem}.pn2>.hint{margin:0 0 .5rem}
-.tw{border:1px solid var(--ln);border-radius:var(--r);background:#fff;box-shadow:var(--sh);overflow-x:auto}
+.tw{border:1px solid var(--ln);border-radius:var(--r);background:var(--card,#fff);box-shadow:var(--sh);overflow-x:auto}
 .tw.scroll{max-height:70vh;overflow:auto}
 .t2{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
 .t2 th,.t2 td{padding:.34rem .65rem;text-align:right;white-space:nowrap;border-top:1px solid #e1ebec;border-top:1px solid color-mix(in oklab,var(--ln) 60%,#fff)}

@@ -98,11 +98,13 @@ const XlsxWriter = (() => {
   }
 
   class Sheet {
-    constructor(wb, name, o) { this.wb = wb; this.name = name; this.o = o; this.cells = new Map(); this.merges = []; this.heights = {}; this.maxR = 1; this.maxC = 1; }
+    constructor(wb, name, o) { this.wb = wb; this.name = name; this.o = o; this.cells = new Map(); this.merges = []; this.dbars = []; this.heights = {}; this.maxR = 1; this.maxC = 1; }
     set(r, c, v, style) { this.cells.set(r + ':' + c, { r, c, v, s: style || 0 }); if (r > this.maxR) this.maxR = r; if (c > this.maxC) this.maxC = c; return this; }
     // закрасить/обвести диапазон тем же стилем (для объединённых ячеек и баннеров)
     fill(r1, c1, r2, c2, style) { for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (!this.cells.has(r + ':' + c)) this.set(r, c, null, style); return this; }
     merge(r1, c1, r2, c2) { this.merges.push([r1, c1, r2, c2]); return this; }
+    // полоски внутри ячеек: видно, где больше, прямо в таблице
+    bars(r1, c1, r2, c2, color) { if (r2 >= r1) this.dbars.push([r1, c1, r2, c2, color || '8CCBD1']); return this; }
     height(r, pts) { this.heights[r] = pts; return this; }
     _xml(first) {
       const o = this.o, rows = {};
@@ -124,6 +126,7 @@ const XlsxWriter = (() => {
         `<sheetViews><sheetView${first ? ' tabSelected="1"' : ''}${o.grid === false ? ' showGridLines="0"' : ''} workbookViewId="0"${o.zoom ? ` zoomScale="${o.zoom}"` : ''}>${fr}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}` +
         `<sheetData>${body}</sheetData>${o.filter ? `<autoFilter ref="${o.filter}"/>` : ''}` +
         (this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map(m => `<mergeCell ref="${ref(m[0], m[1])}:${ref(m[2], m[3])}"/>`).join('')}</mergeCells>` : '') +
+        this.dbars.map((b, i) => `<conditionalFormatting sqref="${ref(b[0], b[1])}:${ref(b[2], b[3])}"><cfRule type="dataBar" priority="${i + 1}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FF${b[4]}"/></dataBar></cfRule></conditionalFormatting>`).join('') +
         `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${o.landscape === false ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/>` +
         `<headerFooter><oddFooter>&amp;L${esc(this.wb.o.footer || 'EuSS')}&amp;RСтр. &amp;P из &amp;N</oddFooter></headerFooter></worksheet>`;
     }

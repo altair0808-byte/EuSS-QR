@@ -55,12 +55,12 @@ async function callFn(name, body) {
 
 function header(title) {
   const home = /(^|\/)(index\.html)?$/.test(location.pathname);
-  const h = document.createElement('header'); h.className = 'hd';
-  h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS"><span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span></a>
-    <nav class="nav" style="display:flex;gap:.5rem">${ME && ME.admin ? `<button class="btn s${home ? '' : ' wide'}" id="tol" type="button" title="Перейти в прачечную без входа">⇄ Прачечная</button>` : ''}${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
+  const h = document.createElement('header'), adm = ME && ME.admin; h.className = 'hd';
+  h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS">${adm ? '<span class="sep"></span>' : `<span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span>`}</a>${adm ? Theme.site('tol', 'Склад HS', 'Перейти в прачечную') : ''}
+    <nav class="nav" style="display:flex;gap:.5rem">${adm ? Theme.button : ''}${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
   document.body.prepend(h);
   if ($('#tol')) $('#tol').onclick = e => jump('laundry', LAUNDRY_KEY, '../index.html', e.currentTarget);
-  if (home) $('#out').onclick = async () => { closeLinked(LAUNDRY_KEY); await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
+  if (home) $('#out').onclick = async () => { closeLinked(LAUNDRY_KEY); Theme.reset(); await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
 }
 function fail(e, retry) {
   const m = $('main') || document.body.appendChild(document.createElement('main'));
@@ -71,9 +71,10 @@ function fail(e, retry) {
 async function loadMe() {
   if (!cfgOk) throw new Error('Сайт ещё не подключён к базе: впишите адрес и ключ проекта HS в config.js.');
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return null;
+  if (!session) { Theme.reset(true); return null; }
   const p = must(await sb.from('hs_profiles').select('id,login,full_name,role').eq('id', session.user.id).maybeSingle());
   ME = p ? { ...p, name: p.full_name || p.login, admin: p.role !== 'staff', sup: p.role === 'superadmin' } : { id: session.user.id, none: true };
+  if (ME.admin) Theme.user(ME.login); else Theme.reset();
   if (ME.role === 'staff') idle();
   return ME;
 }

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Анализ — EuSS HS</title>
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
@@ -12,7 +13,7 @@
 <div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="stats.js"></script><script src="pivot.js"></script><script src="xlsx-writer.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="stats.js"></script><script src="pivot.js"></script><script src="xlsx-writer.js"></script><script src="excel.js"></script>
 <script>
 const SHOW_CANCELLED = false; let by = "sum", before = [];   // before: такой же период перед выбранным
 // ---- период и фильтры ----
@@ -78,19 +79,14 @@ function summary(r) {
   Stats.bars($('#c4'), 'Категории', top(x => itemOf(x.item_id).cat_id ?? itemOf(x.item_id).kind, g => { const c = REF.cats.find(x => x.id === g.key); return { name: c ? KIND[c.kind] + ': ' + c.name : KIND[g.key] + ': без категории', v: g.times, label: iss(g.times), pic: `<span class="pic">${iconSvg(c && c.icon)}</span>` }; }));
   Stats.bars($('#c5'), 'Кто выдавал', top(x => x.user_name, g => ({ name: g.key, v: g.times, label: iss(g.times), href: trackUrl('user', g.key), pic: avatar(g.key) })));
 }
-$('#xl').onclick = () => {
-  const r = picked(), per = ruDay($('#d1').value) + '–' + ruDay($('#d2').value), wb = new XlsxWriter.Workbook({ title: 'EuSS HS: выдача ' + per, creator: 'EuSS HS' });
-  const flt = [$('#fp').value && 'объект ' + nm('places', +$('#fp').value), $('#fr').value && 'получатель ' + nm('recipients', +$('#fr').value), $('#fc').value && 'категория ' + $('#fc').selectedOptions[0].textContent].filter(Boolean).join(', ');
-  const H = wb.style({ font: { b: 1, sz: 14 } }), T = wb.style({ font: { b: 1, color: 'FFFFFF' }, fill: '00808E', align: { h: 'center', v: 'center', wrap: 1 }, border: 'thin' }), G = wb.style({ font: { b: 1 }, fill: 'D7F0EE', border: 'thin' }), C = wb.style({ border: 'thin' }), B = wb.style({ font: { b: 1 }, border: 'thin' });
-  Object.keys(BY).forEach(k => {
-    const p = Pivot.build(r, REF, k), ws = wb.addSheet(BY[k], { widths: [30, 8, 10, ...p.head.map(() => k === 'recipient' ? 16 : 9)], freeze: { row: 3, col: 3 } });
-    ws.set(1, 1, 'Выдача со склада HS, ' + per + (flt ? ', ' + flt : ''), H); ['Позиция', 'Ед.', 'Всего', ...p.head.map(h => h.name)].forEach((t, c) => ws.set(3, c + 1, t, T));
-    let n = 4; p.groups.forEach(g => { ws.set(n, 1, KIND[g.kind] + ': ' + g.name, G); ws.fill(n, 1, n, p.head.length + 3, G); n++; g.items.forEach(i => { ws.set(n, 1, i.name, C); ws.set(n, 2, i.unit, C); ws.set(n, 3, i.total, B); i.vals.forEach((v, c) => ws.set(n, c + 4, v || null, C)); n++; }); });
-  });
-  const js = wb.addSheet('Журнал', { widths: [12, 28, 14, 13, 24, 28, 10, 8, 24], freeze: { row: 1 }, filter: 'A1:I' + (r.length + 1) });
-  ['Дата', 'Кому', 'Объект', 'Раздел', 'Категория', 'Позиция', 'Кол-во', 'Ед.', 'Выдал'].forEach((t, c) => js.set(1, c + 1, t, T));
-  r.slice().sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id).forEach((x, n) => { const i = REF.items.find(y => y.id === x.item_id); [ruDay(x.day), nm('recipients', x.recipient_id), nm('places', x.place_id), KIND[i.kind], (REF.cats.find(c => c.id === i.cat_id) || {}).name || '', i.name, Number(x.qty), i.unit, x.user_name].forEach((v, c) => js.set(n + 2, c + 1, v, C)); });
-  wb.download('HS-выдача-' + $('#d1').value + '_' + $('#d2').value + '.xlsx');
+$('#xl').onclick = async () => {
+  const b = $('#xl'), from = $('#d1').value, to = $('#d2').value, y = new Date(Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 12, 1)).toISOString().slice(0, 10), min = y < from ? y : from; b.disabled = true; b.textContent = 'Собираю…';
+  const filter = [$('#fp').value && 'объект ' + nm('places', +$('#fp').value), $('#fr').value && 'получатель ' + nm('recipients', +$('#fr').value), $('#fc').value && 'категория ' + $('#fc').selectedOptions[0].textContent].filter(Boolean).join(', ');
+  try {
+    const [issues, moves, items] = await Promise.all([fetchAll(() => sb.from('hs_issues').select('*').gte('day', min)), fetchAll(() => sb.from('hs_moves').select('*').gte('day', from)), fetchAll(() => sb.from('hs_items').select('*'))]);
+    REF.items = items; HsExcel.report({ ref: REF, rows: picked(), issues, moves, from, to, filter, nm });
+  } catch (e) { toast('Excel не собрался: ' + errText(e)); }
+  b.disabled = false; b.textContent = 'Скачать Excel';
 };
 page('Анализ', 'admin', async () => { preset('month'); await refs(); await load(); Photos.load(REF.items).catch(() => {}); });
 </script>

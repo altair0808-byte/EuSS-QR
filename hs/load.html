@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Жители и площадь — EuSS HS</title>
+<script src="theme.js"></script>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="wide"><div class="top"><h1>Жители и площадь</h1></div>
+<div class="seg" id="pr"><button type="button" data-v="30" class="on" aria-pressed="true">30 дней</button><button type="button" data-v="90" aria-pressed="false">90 дней</button><button type="button" data-v="month" aria-pressed="false">Этот месяц</button><button type="button" data-v="prev" aria-pressed="false">Прошлый месяц</button><button type="button" data-v="year" aria-pressed="false">Этот год</button></div>
+<form class="box ldf" id="ef"><label>Смена<input type="date" id="ed" required></label><label>Жителей<input id="er" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Работников ГУ вышло<input id="ew" inputmode="numeric" maxlength="5" autocomplete="off"></label><button class="btn p" id="es">Сохранить</button><p class="err" id="ee" role="alert"></p></form>
+<div id="res"><p class="hint">Загрузка…</p></div>
+<div id="obj"></div>
+<div class="row"><button type="button" id="xl" style="flex:none" disabled>Скачать Excel</button></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="stats.js"></script><script src="load-calc.js"></script><script src="xlsx-writer.js"></script><script src="excel.js"></script>
+<script>
+// Смена начинается в 6:00, поэтому ночью «сегодня» ещё вчерашняя смена, как в прачечной.
+const shiftDay = (n = 0) => new Date(Date.now() - 36e5 + n * 864e5).toISOString().slice(0, 10);
+let raw = [], D = [], old = [], places = [], norm = null, T = null, O = null, seq = 0, line = 'res', rx = 'res', ry = 'kg', per = ['', ''];
+const f = (v, n = 0) => v === null || v === undefined ? '–' : Num.fmt(Number(v.toFixed(n)));
+const int = t => { t = t.replace(/\s/g, ''); return t === '' ? null : /^\d+$/.test(t) ? +t : NaN; };
+function range(v) {
+  const t = shiftDay(), m1 = t.slice(0, 8) + '01';
+  if (v === 'month') return [m1, t]; if (v === 'year') return [t.slice(0, 5) + '01-01', t];
+  if (v === 'prev') { const b = new Date(Date.parse(m1) - 864e5).toISOString().slice(0, 10); return [b.slice(0, 8) + '01', b]; }
+  return [shiftDay(1 - v), t];
+}
+async function load() {
+  const my = ++seq, [a, b] = per, len = Date.parse(b) - Date.parse(a) + 864e5, back = d => new Date(Date.parse(d) - len).toISOString().slice(0, 10);
+  try {
+    const [r, o, p, n] = await Promise.all([sb.rpc('hs_load', { d1: a, d2: b }).then(must), sb.rpc('hs_load', { d1: back(a), d2: back(b) }).then(must), fetchAll(() => sb.from('hs_places').select('*').eq('archived', false)), sb.from('hs_norms').select('value').eq('key', 'm2').maybeSingle().then(must)]);
+    if (my !== seq) return;
+    raw = r; D = LoadCalc.days(r, shiftDay(-1)); old = LoadCalc.days(o, shiftDay(-1)); places = p.sort((x, y) => x.sort - y.sort || x.id - y.id); norm = n ? Number(n.value) : null; draw(); objects(); entry();
+  } catch (e) { if (my === seq) $('#res').innerHTML = `<p class="err" role="alert">${esc(/hs_load|hs_norms|schema cache/i.test(e.message) ? 'База ещё не обновлена: выполните 7-hs-nagruzka.sql в Supabase.' : errText(e))}</p>`; }
+}
+// ---------- ввод за смену ----------
+async function entry() {
+  const d = $('#ed').value; if (!d) return; let x = raw.find(r => r.day === d);
+  if (!x) { try { x = must(await sb.rpc('hs_load', { d1: d, d2: d }))[0]; } catch (e) { $('#ee').textContent = errText(e); return; } if ($('#ed').value !== d) return; }
+  $('#er').value = x.residents ?? ''; $('#ew').value = x.workers ?? '';
+}
+$('#ed').onchange = () => { $('#ee').textContent = ''; entry(); };
+$('#ef').onsubmit = async e => {
+  e.preventDefault(); const r = int($('#er').value), w = int($('#ew').value), d = $('#ed').value, bad = Number.isNaN(r) || r > 100000 ? 'Жителей: впишите целое число' : Number.isNaN(w) || w > 10000 ? 'Работников: впишите целое число' : d > shiftDay() ? 'На будущие смены вводить нельзя' : '';
+  $('#ee').textContent = bad; if (bad) return; $('#es').disabled = true;
+  try { must(await sb.rpc('hs_load_save', { p_day: d, p_residents: r, p_workers: w })); toast('Сохранено: ' + ruDay(d)); await load(); } catch (z) { $('#ee').textContent = errText(z); } $('#es').disabled = false;
+};
+// ---------- показатели ----------
+const LINES = { res: ['Жители', '', 0], kg: ['Стирка', 'кг', 0], kpr: ['Стирка на жителя', 'кг', 2], crew: ['Работники ГУ', '', 0], apc: ['Площадь на работника', 'м²', 0], rpc: ['Жителей на работника', '', 1] };
+const val = (x, k) => k === 'kpr' ? (x.res > 0 && x.kg > 0 ? x.kg / x.res : null) : k === 'apc' ? (T.area && x.crew > 0 ? T.area / x.crew : null) : k === 'rpc' ? (x.res !== null && x.crew > 0 ? x.res / x.crew : null) : k === 'kg' ? x.kg || null : x[k];
+function draw() {
+  T = LoadCalc.totals(D, places); O = LoadCalc.totals(old, places); $('#xl').disabled = !D.length;
+  const same = O.crewFrom === T.crewFrom, was = (k, n) => O[k] !== null && k !== 'area' && (same || !/crew/i.test(k)) ? `<span class="was">до этого ${f(O[k], n)}</span>` : '', card = (k, n, t, u) => `<div><b>${f(T[k], n)}${u && T[k] !== null ? ` <small>${u}</small>` : ''}${was(k, n)}</b><span>${t}</span></div>`;
+  const over = norm && T.areaPerCrew ? (T.areaPerCrew / norm - 1) * 100 : null;
+  const need = [!T.area && 'площадь объектов (таблица ниже)', T.crew === null && 'работников ГУ (форма выше или таблица ниже)'].filter(Boolean);
+  $('#res').innerHTML = (need.length ? `<p class="warn">Чтобы посчитать нагрузку на работника, внесите: ${need.join(' и ')}.</p>` : '') +
+    `<div class="kpi k4">${card('areaPerCrew', 0, 'Площадь на 1 работника ГУ', 'м²')}${card('resPerCrew', 1, 'Жителей на 1 работника ГУ')}${card('areaPerRes', 1, 'Площадь на 1 жителя', 'м²')}${card('kgPerRes', 2, 'Стирка на жителя в день', 'кг')}</div>
+    <div class="kpi k4 sm">${card('res', 0, 'Жителей в среднем')}${card('crew', 1, 'Работников ГУ ' + (T.crewFrom === 'fixed' ? 'закреплено' : 'в среднем'))}${card('area', 0, 'Площадь уборки', 'м²')}${card('chemPer1000', 2, 'Химикаты HS на 1000 м²', 'л')}</div>
+    ${over !== null ? `<p class="${over > 0 ? 'warn' : 'okk'}">${Math.abs(over) < .5 ? 'Нагрузка соответствует норме' : over > 0 ? `Нагрузка выше нормы на ${f(over)}%` : `Нагрузка ниже нормы на ${f(-over)}%`}: ${f(T.areaPerCrew)} м² на работника при норме ${f(norm)} м².</p>` : ''}
+    <p class="hint" style="margin-top:.5rem">Средние за завершённые смены. Жители внесены за ${T.resDays} из ${T.days} дн., работники ГУ за ${T.crewDays} из ${T.days} дн. «До этого»: такой же период раньше.</p>
+    <div class="box" id="c0"><h3>По дням</h3><div class="chips" id="ln">${Object.keys(LINES).map(k => `<button type="button" data-k="${k}" class="${k === line ? 'on' : ''}" aria-pressed="${k === line}">${LINES[k][0]}</button>`).join('')}</div><div id="lc"></div></div>
+    <div class="two"><div class="box" id="rel"></div><div class="box" id="pln"></div></div>`;
+  $('#ln').onclick = e => { const b = e.target.closest('button'); if (!b) return; line = b.dataset.k; $('#ln').querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); lineChart(); };
+  lineChart(); relation(); planner();
+}
+const nice = (lo, hi) => { if (hi === lo) { const d = Math.abs(hi) * .1 || 1; lo -= d; hi += d; } const st0 = (hi - lo) / 4, p = 10 ** Math.floor(Math.log10(st0)), st = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= st0 - 1e-12), a = Math.floor(lo / st + 1e-9) * st, t = []; for (let v = a; v < hi + st * .999; v += st) t.push(Number(v.toPrecision(10))); return t; };
+const tick = v => Num.fmt(Number(v.toFixed(3)));
+function lineChart() {
+  const el = $('#lc'), [t, u, n] = LINES[line], p = D.map((x, i) => ({ i, day: x.day, v: val(x, line) })), g = p.filter(x => x.v !== null), lab = v => f(v, n) + (u ? ' ' + u : '');
+  if (!g.length) { el.innerHTML = '<p class="hint" style="margin-top:.75rem">Для этого показателя данных пока нет.</p>'; return; }
+  const W = innerWidth < 620 ? 400 : 900, H = 240, L = 52, R = 14, B = 26, tk = nice(Math.min(...g.map(x => x.v)), Math.max(...g.map(x => x.v))), lo = tk[0], hi = tk[tk.length - 1], X = i => L + (D.length > 1 ? i / (D.length - 1) : .5) * (W - L - R), Y = v => 10 + (hi - v) / (hi - lo) * (H - B - 10);
+  let d = '', prev = -9; g.forEach(x => { d += (x.i === prev + 1 ? 'L' : 'M') + X(x.i).toFixed(1) + ' ' + Y(x.v).toFixed(1); prev = x.i; });
+  const solo = g.filter(x => p[x.i - 1]?.v == null && p[x.i + 1]?.v == null), avg = g.reduce((a, x) => a + x.v, 0) / g.length, def = `${t}: в среднем ${lab(avg)}, от ${lab(Math.min(...g.map(x => x.v)))} до ${lab(Math.max(...g.map(x => x.v)))}`, xs = [...new Set([0, D.length >> 1, D.length - 1])];
+  el.innerHTML = `<p class="cht" aria-live="polite">${def}</p><svg class="lcs" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(def)}" tabindex="0">${tk.map(v => `<line class="gr" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${tick(v)}</text>`).join('')}${xs.map((i, k) => `<text x="${X(i)}" y="${H - 6}" text-anchor="${k === 0 && xs.length > 1 ? 'start' : k === xs.length - 1 && k ? 'end' : 'middle'}">${D[i].day.slice(8) + '.' + D[i].day.slice(5, 7)}</text>`).join('')}<path d="${d}"/>${solo.map(x => `<circle class="so" cx="${X(x.i)}" cy="${Y(x.v)}" r="3"/>`).join('')}<line class="cur" y1="10" y2="${H - B}" hidden/><circle class="dot" r="5" hidden/></svg><p class="hint" style="margin:.2rem 0 0">Шкала начинается не с нуля. Разрыв линии: за этот день нет данных.</p>`;
+  const s = el.querySelector('svg'), c = s.querySelector('.cur'), o = s.querySelector('.dot'), say = el.querySelector('.cht'); let at = g.length;
+  const show = x => { c.removeAttribute('hidden'); o.removeAttribute('hidden'); c.setAttribute('x1', X(x.i)); c.setAttribute('x2', X(x.i)); o.setAttribute('cx', X(x.i)); o.setAttribute('cy', Y(x.v)); say.textContent = `${ruDay(x.day)}: ${lab(x.v)}`; };
+  s.onpointermove = s.onpointerdown = e => { const r = s.getBoundingClientRect(), q = (e.clientX - r.left) / r.width * W; at = g.reduce((a, x, k) => Math.abs(X(x.i) - q) < Math.abs(X(g[a].i) - q) ? k : a, 0); show(g[at]); };
+  s.onpointerleave = s.onblur = () => { c.setAttribute('hidden', ''); o.setAttribute('hidden', ''); say.textContent = def; };
+  s.onkeydown = e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); at = Math.min(g.length - 1, Math.max(0, at + (e.key === 'ArrowLeft' ? -1 : 1))); show(g[at]); };
+}
+// ---------- закономерность ----------
+const RX = { res: ['Жители', 'жителей', 100], crew: ['Работники ГУ', 'работников', 1] }, RY = { kg: ['Стирка, кг', 'кг стирки'], loads: ['Стирок в день', 'стирок'], chem: ['Химикаты HS, л', 'л химикатов'], issues: ['Выдач HS', 'выдач'] };
+function relation() {
+  const q = LoadCalc.relation(D, rx, ry), s = LoadCalc.strength(q), step = RX[rx][2], b = q.b * step, dig = Math.abs(b) < 1 ? 2 : Math.abs(b) < 20 ? 1 : 0;
+  const text = { few: `Для вывода мало данных: дней ${q.n}, нужно хотя бы ${LoadCalc.MIN}.`, flat: 'Число не менялось, поэтому связь не посчитать.', none: 'Заметной связи нет: эти числа меняются независимо друг от друга.' }[s] || `${s === 'clear' ? 'Связь заметная' : 'Связь слабая'}: в дни, когда на ${step} ${step === 1 ? 'работника' : RX[rx][1]} больше, ${b > 0 ? 'больше' : 'меньше'} на ${f(Math.abs(b), dig)} ${RY[ry][1]}.`;
+  let svg = '';
+  if (q.n > 1) {
+    const W = 460, H = 270, L = 52, R = 24, B = 38, xt = nice(Math.min(...q.p.map(p => p.x)), Math.max(...q.p.map(p => p.x))), yt = nice(Math.min(...q.p.map(p => p.y)), Math.max(...q.p.map(p => p.y))), x0 = xt[0], x1 = xt[xt.length - 1], y0 = yt[0], y1 = yt[yt.length - 1], X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => 10 + (y1 - v) / (y1 - y0) * (H - B - 10);
+    const mn = Math.min(...q.p.map(p => p.x)), mx = Math.max(...q.p.map(p => p.x)), ln = s === 'weak' || s === 'clear' ? `<line class="fit" x1="${X(mn)}" x2="${X(mx)}" y1="${Y(q.a + q.b * mn)}" y2="${Y(q.a + q.b * mx)}"/>` : '';
+    svg = `<svg class="lcs sc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(RX[rx][0] + ' и ' + RY[ry][0] + ', дней: ' + q.n)}">${yt.map(v => `<line class="gr" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${tick(v)}</text>`).join('')}${xt.map((v, i) => xt.length > 6 && i % 2 ? '' : `<text x="${X(v)}" y="${H - 20}" text-anchor="middle">${tick(v)}</text>`).join('')}<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle">${RX[rx][0]}</text>${q.p.map((p, i) => `<circle data-i="${i}" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4.5"/>`).join('')}${ln}</svg>`;
+  }
+  $('#rel').innerHTML = `<h3>Закономерность</h3><div class="f4 f2"><label>Что меняется<select id="rx">${Object.keys(RX).map(k => `<option value="${k}"${k === rx ? ' selected' : ''}>${RX[k][0]}</option>`).join('')}</select></label><label>На что влияет<select id="ry">${Object.keys(RY).map(k => `<option value="${k}"${k === ry ? ' selected' : ''}>${RY[k][0]}</option>`).join('')}</select></label></div>
+    <p style="margin-top:.75rem;font-weight:600">${text}</p><p class="cht">${q.n > 1 ? 'Точка: один день. Наведите или нажмите.' : ''}</p>${svg}<p class="hint" style="margin:.4rem 0 0">Дней в расчёте: ${q.n}. Связь показывает совпадение, а не обязательно причину. Чем длиннее период, тем надёжнее.</p>`;
+  $('#rx').onchange = e => { rx = e.target.value; relation(); }; $('#ry').onchange = e => { ry = e.target.value; relation(); };
+  const v = $('#rel svg'); if (v) v.onpointerover = v.onclick = e => { const i = e.target.dataset && e.target.dataset.i; if (i !== undefined) { const p = q.p[i]; $('#rel .cht').textContent = `${ruDay(p.day)}: ${RX[rx][0].toLowerCase()} ${f(p.x)}, ${RY[ry][0].toLowerCase()} ${f(p.y, 1)}`; } };
+}
+// ---------- расчёт «если» ----------
+let PL = null;
+function planner() {
+  PL = PL || {}; const r = PL.r ?? (T.res === null ? '' : f(T.res)), a = PL.a ?? (T.area ? f(T.area) : '');
+  $('#pln').innerHTML = `<h3>Сколько понадобится</h3><label>Жителей<input id="qr" inputmode="numeric" value="${esc(r)}"></label><label>Площадь уборки, м²<input id="qa" inputmode="decimal" value="${esc(a)}"></label><label>Норма на 1 работника ГУ, м²<input id="qn" inputmode="decimal" value="${norm === null ? '' : f(norm, 2)}" placeholder="Ваша норма"></label>
+    <ul class="sum" id="qo"></ul><p class="hint" style="margin:.5rem 0 0">Стирка считается по вашему среднему на жителя за период. Норма сохраняется для всех админов.</p>`;
+  const get = i => { const v = Num.parse($(i).value.replace(/\s/g, '')); return v > 0 ? v : null; };
+  const calc = () => { const p = LoadCalc.plan(T, get('#qr'), get('#qa'), get('#qn')); $('#qo').innerHTML = `<li><span>Работников ГУ в смену</span><b>${p.crew === null ? '–' : f(p.crew)}</b></li><li><span>Стирка в день</span><b>${p.kgDay === null ? '–' : '≈ ' + f(p.kgDay) + ' кг'}</b></li><li><span>Стирка за 30 дней</span><b>${p.kgDay === null ? '–' : '≈ ' + f(p.kgDay * 30) + ' кг'}</b></li>`; };
+  $('#qr').oninput = () => { PL.r = $('#qr').value; calc(); }; $('#qa').oninput = () => { PL.a = $('#qa').value; calc(); }; $('#qn').oninput = calc;
+  $('#qn').onchange = async () => { const t = $('#qn').value.trim(), v = get('#qn'); if (t && v === null) { toast('Норма: впишите число больше нуля'); return; }
+    try { must(v === null ? await sb.from('hs_norms').delete().eq('key', 'm2') : await sb.from('hs_norms').upsert({ key: 'm2', value: v })); norm = v; toast(v === null ? 'Норма убрана' : 'Норма сохранена'); draw(); objects(); } catch (e) { toast(errText(e)); } };
+  calc();
+}
+// ---------- объекты ----------
+function objects() {
+  const per1 = p => p.area > 0 && p.workers > 0 ? p.area / p.workers : null, mx = Math.max(...places.map(p => per1(p) || 0), norm || 0), sa = places.reduce((a, p) => a + (+p.area || 0), 0), sw = Num.clean(places.reduce((a, p) => a + (+p.workers || 0), 0));
+  $('#obj').innerHTML = `<h2>Объекты</h2><p class="hint">Впишите площадь уборки и сколько работников ГУ закреплено. Можно дробью: 0,5, если человек делит время между двумя объектами. Сохраняется сразу.</p>
+    <div class="box lst"><div class="ob hd0"><span>Объект</span><span>Площадь, м²</span><span>Работников</span><span>На 1 работника</span></div>${places.map(p => { const v = per1(p), hot = norm && v > norm * 1.005; return `<div class="ob" data-id="${p.id}"><span class="n">${esc(placeName(p.name))}</span><input data-f="area" inputmode="decimal" value="${p.area === null ? '' : Num.fmt(p.area)}" placeholder="–" aria-label="Площадь: ${esc(p.name)}"><input data-f="workers" inputmode="decimal" value="${p.workers === null ? '' : Num.fmt(p.workers)}" placeholder="–" aria-label="Работников: ${esc(p.name)}"><span class="pw${hot ? ' hot' : ''}"><b>${v === null ? '–' : f(v) + ' м²'}</b>${hot ? '<small>выше нормы</small>' : ''}<span class="tr"><i style="width:${v ? v / mx * 100 : 0}%"></i></span></span></div>`; }).join('')}
+    <div class="ob tot"><span class="n">Всего</span><b>${sa ? Num.fmt(sa) : '–'}</b><b>${sw || '–'}</b><b>${sa && sw ? f(sa / sw) + ' м²' : '–'}</b></div></div>`;
+}
+$('#obj').onchange = async e => {
+  const p = places.find(x => x.id === +e.target.closest('.ob').dataset.id), k = e.target.dataset.f, t = e.target.value.replace(/\s/g, ''), v = t === '' ? null : Num.parse(t);
+  if (v !== null && !(v >= 0 && v <= (k === 'area' ? 1e7 : 1e4))) { toast('Впишите число'); e.target.value = p[k] === null ? '' : Num.fmt(p[k]); return; }
+  try { must(await sb.from('hs_places').update({ [k]: v }).eq('id', p.id)); p[k] = v; toast('Сохранено');
+    const next = document.activeElement && document.activeElement.closest && document.activeElement.closest('.ob'), sel = next && next.dataset.id ? `[data-id="${next.dataset.id}"] [data-f=${document.activeElement.dataset.f}]` : ''; draw(); objects(); if (sel) $(sel).focus(); }
+  catch (z) { toast(errText(z)); e.target.value = p[k] === null ? '' : Num.fmt(p[k]); }
+};
+$('#xl').onclick = () => HsExcel.load({ days: D, T, places, norm, from: per[0], to: D[D.length - 1].day });
+seg($('#pr'), v => { per = range(v); load(); });
+page('Жители и площадь', 'admin', async () => { $('#ed').value = $('#ed').max = shiftDay(); per = range('30'); await load(); });
+</script>
+<script src="pwa.js"></script>
+</body></html>
