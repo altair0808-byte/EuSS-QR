@@ -1,6 +1,6 @@
 // Service worker EuSS HS: нужен для установки как приложения и запуска без сети.
 // Данные Supabase НЕ кэшируются — всегда только из сети.
-const VER = 'euss-hs-v8';
+const VER = 'euss-hs-v9';
 const SHELL = [
   './', 'index.html', 'issue.html', 'journal.html', 'report.html', 'settings.html', 'track.html', 'stock.html', 'load.html', 'users.html', 'badges.html',
   'style.css', 'hs.css', 'config.js', 'num.js', 'theme.js', 'app.js', 'load-calc.js', 'excel.js', 'pics.js', 'stats.js', 'pivot.js', 'scanner.js', 'badge-share.js', 'xlsx-writer.js', 'errbar.js', 'pwa.js',

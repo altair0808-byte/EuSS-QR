@@ -7,8 +7,8 @@ const HsExcel = (() => {
     wb.S = {
       h: s({ font: { b: 1, sz: 16, color: TEAL } }), sub: s({ font: { color: '4F6F79' } }), sec: s({ font: { b: 1, sz: 12 } }),
       t: s({ font: { b: 1, color: 'FFFFFF' }, fill: TEAL, align: { h: 'center', v: 'center', wrap: 1 }, border: b }), g: s({ font: { b: 1 }, fill: 'D7F0EE', border: b }),
-      c: s({ border: b, align: { v: 'center', wrap: 1 } }), n: s({ border: b, numFmt: N }), nb: s({ font: { b: 1 }, border: b, numFmt: N, fill: 'F2F9F9' }), bold: s({ font: { b: 1 }, border: b }),
-      low: s({ font: { b: 1, color: '8A4B00' }, fill: 'FFF4E5', border: b }), zero: s({ font: { b: 1, color: 'C40014' }, fill: 'FFF1EF', border: b }),
+      c: s({ border: b, align: { h: 'left', v: 'center', wrap: 1, indent: 1 } }), n: s({ border: b, numFmt: N, align: { h: 'right', v: 'center', indent: 1 } }), nb: s({ font: { b: 1 }, border: b, numFmt: N, fill: 'F2F9F9', align: { h: 'right', v: 'center', indent: 1 } }), bold: s({ font: { b: 1 }, border: b }),
+      low: s({ font: { b: 1, color: '8A4B00' }, fill: 'FFF4E5', border: b, align: { h: 'left', v: 'center', indent: 1 } }), zero: s({ font: { b: 1, color: 'C40014' }, fill: 'FFF1EF', border: b, align: { h: 'left', v: 'center', indent: 1 } }),
       kv: s({ font: { b: 1, sz: 18, color: TEAL }, fill: 'F2F9F9', align: { h: 'center' }, numFmt: N, border: b }), kn: s({ font: { sz: 9, color: '4F6F79' }, fill: 'F2F9F9', align: { h: 'center', v: 'center', wrap: 1 }, border: b })
     };
     return wb;
