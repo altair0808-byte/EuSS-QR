@@ -33,7 +33,7 @@ async function load() {
   try {
     const [r, o, p, n] = await Promise.all([sb.rpc('hs_load', { d1: a, d2: b }).then(must), sb.rpc('hs_load', { d1: back(a), d2: back(b) }).then(must), fetchAll(() => sb.from('hs_places').select('*').eq('archived', false)), sb.from('hs_norms').select('value').eq('key', 'm2').maybeSingle().then(must)]);
     if (my !== seq) return;
-    raw = r; D = LoadCalc.days(r, shiftDay(-1)); old = LoadCalc.days(o, shiftDay(-1)); places = p.sort((x, y) => x.sort - y.sort || x.id - y.id); norm = n ? Number(n.value) : null; draw(); objects(); entry();
+    raw = r; D = LoadCalc.days(r, shiftDay(-1)); old = LoadCalc.days(o, shiftDay(-1)); places = p.sort((x, y) => x.sort - y.sort || x.id - y.id); norm = n ? Number(n.value) : null; draw(); objects(); if (!load.once) { load.once = true; entry(); }   // введённое в форму при обновлении не затираем
   } catch (e) { if (my === seq) $('#res').innerHTML = `<p class="err" role="alert">${esc(/hs_load|hs_norms|schema cache/i.test(e.message) ? 'База ещё не обновлена: выполните 7-hs-nagruzka.sql в Supabase.' : errText(e))}</p>`; }
 }
 // ---------- ввод за смену ----------

@@ -5,7 +5,7 @@ const q = new URLSearchParams(location.search);
 const cfgOk = /^https?:\/\/[a-z0-9.:-]+$/i.test(CFG.SUPABASE_URL) && /^[\x21-\x7e]+$/.test(CFG.SUPABASE_ANON_KEY);
 const sb = cfgOk ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: 'euss-hs-auth' } })   // свой вход: не смешивается с входом прачечной в том же браузере
   : null;
-const ROLE = { staff: 'Сотрудник', admin: 'Админ', superadmin: 'Суперадмин' };
+const ROLE = { staff: 'Бригадир', admin: 'Админ', superadmin: 'Суперадмин' };
 const KIND = { inv: 'Инвентарь', chem: 'Химикаты' };
 let ME = null;   // { id, login, full_name, role, admin, sup }
 
@@ -57,10 +57,23 @@ function header(title) {
   const home = /(^|\/)(index\.html)?$/.test(location.pathname);
   const h = document.createElement('header'), adm = ME && ME.admin; h.className = 'hd';
   h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS">${adm ? '<span class="sep"></span>' : `<span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span>`}</a>${adm ? Theme.site('tol', 'Склад HS', 'Перейти в прачечную') : ''}
-    <nav class="nav" style="display:flex;gap:.5rem">${adm ? Theme.button : ''}${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
-  document.body.prepend(h);
+    <nav class="nav" style="display:flex;gap:.5rem">${adm ? Theme.button : ''}${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s hm0" href="index.html">← Главная</a>'}</nav></div>`;
+  document.body.prepend(h); if (ME && !ME.none) tabbar(); foldFilters();
   if ($('#tol')) $('#tol').onclick = e => jump('laundry', LAUNDRY_KEY, '../index.html', e.currentTarget);
   if (home) $('#out').onclick = async () => { closeLinked(LAUNDRY_KEY); Theme.reset(); await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
+}
+// нижнее меню на телефоне: главные разделы под большим пальцем
+function tabbar() {
+  const I = { index: ['Главная', '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>'], issue: ['Выдать', '<path d="M12 5v14M5 12h14"/>'], stock: ['Склад', '<path d="M3 9l9-6 9 6v12H3zM8 21v-8h8v8M8 17h8"/>'], journal: ['Журнал', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>'], report: ['Анализ', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'] };
+  const at = (location.pathname.split('/').pop() || 'index.html').replace('.html', ''), n = document.createElement('nav'); n.className = 'tbr'; n.setAttribute('aria-label', 'Разделы');
+  n.innerHTML = (ME.admin ? ['index', 'issue', 'stock', 'journal', 'report'] : ['index', 'issue', 'journal']).map(k => `<a href="${k}.html"${k === at ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k][1]}</svg>${I[k][0]}</a>`).join('');
+  document.body.append(n); document.body.classList.add('hastb');
+}
+// на телефоне фильтры свёрнуты в одну кнопку
+function foldFilters() {
+  const f = $('.f4.flt'); if (!f) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'fbt'; b.setAttribute('aria-expanded', 'false');
+  const say = () => { const n = [...f.querySelectorAll('select')].filter(s => s.value).length; b.textContent = (f.classList.contains('open') ? 'Свернуть фильтры' : 'Фильтры и даты') + (n ? ' · ' + n : ''); };
+  b.onclick = () => { b.setAttribute('aria-expanded', f.classList.toggle('open')); say(); }; f.addEventListener('change', say); f.before(b); say();
 }
 function fail(e, retry) {
   const m = $('main') || document.body.appendChild(document.createElement('main'));
@@ -88,7 +101,7 @@ async function page(title, level, run) {
   } catch (e) { fail(e); }
 }
 
-// автовыход сотрудника: общий телефон на складе не должен оставаться открытым
+// автовыход бригадира: общий телефон на складе не должен оставаться открытым
 function idle() {
   const LIM = (Number(CFG.IDLE_MINUTES) || 10) * 6e4, K = 'hs_last'; let last = Date.now(), done = false;
   const rd = () => { try { return Number(localStorage.getItem(K)) || 0; } catch (e) { return 0; } };

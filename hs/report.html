@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
 <body><main class="wide"><div class="top"><h1>Анализ выдачи</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button><button type="button" data-v="year">Этот год</button></div>
-<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label><label>Категория<select id="fc"></select></label></div>
+<div class="f4 flt"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label><label>Категория<select id="fc"></select></label></div>
 <div class="seg" id="by"><button type="button" data-v="sum" class="on" aria-pressed="true">Сводка</button><button type="button" data-v="place" aria-pressed="false">По объектам</button><button type="button" data-v="recipient" aria-pressed="false">По получателям</button><button type="button" data-v="day" aria-pressed="false">По дням</button></div>
 <div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
 <script src="errbar.js"></script>
@@ -30,7 +30,7 @@ async function refs() {
   const [i, p, r, c] = await Promise.all(['items', 'places', 'recipients', 'cats'].map(t => fetchAll(() => sb.from('hs_' + t).select('*'))));
   REF = { items: i, places: p, recipients: r, cats: c.sort((a, b) => a.sort - b.sort || a.id - b.id) };
   const o = (l, t) => `<option value="">${t}</option>` + l.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  $('#fp').innerHTML = o(p.slice().sort((a, b) => a.sort - b.sort || a.id - b.id), 'Все'); $('#fr').innerHTML = o(r.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')), 'Все');
+  $('#fp').innerHTML = o(p.slice().sort((a, b) => a.sort - b.sort || a.id - b.id), 'Все'); $('#fr').innerHTML = o(r.filter(x => !x.archived).sort((a, b) => a.name.localeCompare(b.name, 'ru')), 'Все');
   $('#fc').innerHTML = '<option value="">Все</option>' + ['inv', 'chem'].map(k => `<optgroup label="${KIND[k]}"><option value="${k}">${KIND[k]}: всё</option>${REF.cats.filter(x => x.kind === k).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
 }
 async function load() {

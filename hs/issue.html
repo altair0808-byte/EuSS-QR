@@ -12,9 +12,8 @@
 <h3>Объект</h3><div class="pl" id="pl"></div>
 <label style="max-width:14rem">Дата<input id="day" type="date" required></label>
 <h3>Что выдаём</h3><div class="seg" id="kd" style="margin-top:0"><button type="button" data-v="inv" class="on" aria-pressed="true">Инвентарь</button><button type="button" data-v="chem" aria-pressed="false">Химикаты</button></div>
-<div class="chips" id="ct" role="group" aria-label="Категория"></div>
-<label>Поиск<input id="fs" type="search" placeholder="Название, по всему складу" autocomplete="off"></label>
-<div class="cards" id="ls"></div>
+<div class="stk"><div class="chips" id="ct" role="group" aria-label="Категория"></div><label><span>Поиск</span><input id="fs" type="search" placeholder="Поиск по всему складу" autocomplete="off"></label></div>
+<div class="cards rowy" id="ls"></div>
 <div class="bar"><p class="err" id="er" role="alert"></p><button class="go" id="go" type="button" disabled>Выберите позиции</button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -24,11 +23,11 @@ let items = [], places = [], cats = [], people = [], place = null, kind = 'inv',
 const qty = new Map();   // item_id -> число
 const newBatch = () => { const a = crypto.getRandomValues(new Uint8Array(16)); a[6] = a[6] & 15 | 64; a[8] = a[8] & 63 | 128; const h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); };
 let batch = newBatch();
-const OTHER = 'Другие';
+const OTHER = 'Без группы';
 
 function drawWho() {
   const p = people.find(x => x.name === who);
-  $('#rcb').innerHTML = who ? `${avatar(who)}<span>${esc(who)}<small>${p ? esc(p.grp || OTHER) : 'новый получатель'}</small></span><span class="mut">Изменить</span>` : '<span class="pic av" aria-hidden="true">?</span><span>Выбрать получателя<small>Сотрудники и другие получатели</small></span>';
+  $('#rcb').innerHTML = who ? `${avatar(who)}<span>${esc(who)}<small>${p ? esc(p.grp || 'Сотрудник ГУ') : 'новый сотрудник'}</small></span><span class="mut">Изменить</span>` : '<span class="pic av" aria-hidden="true">?</span><span>Выбрать сотрудника<small>Из списка ГУ</small></span>';
 }
 // список получателей: группы, поиск, новый человек
 function pickWho() {
@@ -39,12 +38,12 @@ function pickWho() {
   const draw = () => {
     const s = $('#rs').value.trim().replace(/\s+/g, ' '), l = people.filter(p => (!g || (p.grp || OTHER) === g) && p.name.toLowerCase().includes(s.toLowerCase()));
     $('#rg').innerHTML = groups.length > 1 ? ['', ...groups].map(x => `<button type="button" data-g="${esc(x)}" class="${x === g ? 'on' : ''}" aria-pressed="${x === g}">${esc(x || 'Все')}</button>`).join('') : '';
-    $('#rl').innerHTML = l.map(p => `<button type="button" data-n="${esc(p.name)}">${avatar(p.name)}<span>${esc(p.name)}<small>${esc(p.grp || OTHER)}</small></span></button>`).join('')
-      + (s && !people.some(p => p.name.toLowerCase() === s.toLowerCase()) ? `<button type="button" data-n="${esc(s)}"><span class="pic av" aria-hidden="true">+</span><span>Добавить «${esc(s)}»<small>Нет в списке, появится после выдачи</small></span></button>` : '') || '<p class="hint">Список пуст. Впишите имя в поиск, чтобы добавить.</p>';
+    $('#rl').innerHTML = l.map(p => `<button type="button" data-n="${esc(p.name)}">${avatar(p.name)}<span>${esc(p.name)}${p.grp ? `<small>${esc(p.grp)}</small>` : ''}</span></button>`).join('')
+      + (ME.admin && s && !people.some(p => p.name.toLowerCase() === s.toLowerCase()) ? `<button type="button" data-n="${esc(s)}"><span class="pic av" aria-hidden="true">+</span><span>Добавить «${esc(s)}»<small>Нет в списке, появится после выдачи</small></span></button>` : '') || `<p class="hint">${people.length ? 'Никого не найдено.' : 'Список сотрудников ГУ пуст.'} ${ME.admin ? 'Впишите имя в поиск, чтобы добавить, или внесите всех сразу: <a class="ln" href="settings.html?t=recipients">Сотрудники ГУ</a>.' : 'Добавить человека может админ.'}</p>`;
   };
   $('#rs').oninput = draw; $('#rg').onclick = e => { const b = e.target.closest('button'); if (b) { g = b.dataset.g; draw(); } };
   $('#rl').onclick = e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.n; drawWho(); $('#er').textContent = ''; d.close(); };
-  draw(); $('#rs').focus();
+  draw(); if (matchMedia('(min-width:761px)').matches) $('#rs').focus();   // на телефоне клавиатура закрыла бы список
 }
 $('#rcb').onclick = pickWho;
 
