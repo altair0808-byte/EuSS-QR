@@ -41,12 +41,14 @@ function loginView() {
 async function home() {
   header('Склад');
   const d = isoDay(), rows = await fetchAll(() => sb.from('hs_issues').select('id,batch').eq('day', d).is('cancelled_at', null));
+  const st = ME.admin ? await fetchAll(() => sb.from('hs_items').select('id,name,stock,min_qty').eq('archived', false)) : [], few = st.filter(i => i.stock != null && (i.stock <= 0 || (i.min_qty != null && i.stock <= i.min_qty)));
   $('main').innerHTML = `<div class="top"><p class="eb">${ruDay(d)}</p><h1>${esc(ME.name)}</h1></div>
     <p class="hint">${ME.admin ? 'Сегодня выдано' : 'Вы выдали сегодня'}: выдач ${new Set(rows.map(r => r.batch)).size}, позиций ${rows.length}</p>
+    ${few.length ? `<a class="warn" href="stock.html"><b>Заканчивается на складе: ${few.length}</b><br>${esc(few.slice(0, 5).map(i => i.name + ' ' + Num.fmt(i.stock)).join(', '))}${few.length > 5 ? ' и другие' : ''}</a>` : ''}
     <div class="tiles">
     ${tile('issue.html', '<path d="M12 5v14M5 12h14"/>', 'Выдать', 'Что, кому и на какой объект', true)}
-    ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Все выдачи, поиск и отмена' : 'Ваши выдачи и отмена за сегодня')}
-    ${ME.admin ? tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Статистика, история по людям и предметам, Excel')
+    ${tile('journal.html', '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>', 'Журнал', ME.admin ? 'Выдачи, приход, списания, отмены' : 'Ваши выдачи и отмена за сегодня')}
+    ${ME.admin ? tile('stock.html', '<path d="M3 9l9-6 9 6v12H3zM8 21v-8h8v8M8 17h8"/>', 'Склад', 'Остатки, приход, пересчёт, списание') + tile('report.html', '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', 'Анализ', 'Статистика, история по людям и предметам, Excel')
       + tile('settings.html', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Справочники', 'Позиции, фото, категории, получатели') : ''}
     ${ME.sup ? tile('users.html', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', 'Сотрудники', 'Доступ, роли и пароли')
       + tile('badges.html', '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 20h1"/>', 'Бейджи QR', 'Печать и отзыв бейджей') : ''}</div>`;

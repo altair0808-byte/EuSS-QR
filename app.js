@@ -121,3 +121,21 @@ function withPw(title, text, run) {
     inp.focus();
   });
 }
+
+// ---- переход между прачечной и HS без повторного входа (функция switch-site, только для админов) ----
+const LINKED = 'euss_linked';   // пара аккаунтов этого админа: при выходе закрываем оба
+async function jump(to, key, url, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke('switch-site', { body: { to } });
+    if (error) { let m = ''; const c = error.context; try { m = (await c.json()).error; } catch (e) {} throw new Error(m || (c && c.status === 404 ? 'Функция switch-site ещё не создана в Supabase' : 'Нет связи. Проверьте интернет и функцию switch-site')); }
+    const o = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: key, autoRefreshToken: false } });
+    const r = await o.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' }); if (r.error) throw r.error;
+    try { localStorage.setItem(LINKED, (await sb.auth.getSession()).data.session.user.id + ' ' + r.data.user.id); } catch (e) {}
+    location.href = url;
+  } catch (e) { toast('Не удалось перейти: ' + e.message); if (btn) btn.disabled = false; }
+}
+function closeLinked(key) {
+  try { const s = JSON.parse(localStorage.getItem(key) || 'null'), ids = (localStorage.getItem(LINKED) || '').split(' '); if (s && s.user && ids.includes(s.user.id)) localStorage.removeItem(key); localStorage.removeItem(LINKED); } catch (e) {}
+}
+const HS_KEY = 'euss-hs-auth';

@@ -15,19 +15,20 @@
 <script>
 // Вся история одной позиции, получателя, объекта или сотрудника, который выдавал
 const T = q.get('t'), ID = q.get('id') || '', COL = { item: 'item_id', recipient: 'recipient_id', place: 'place_id', user: 'user_name' }[T];
-let REF, all = [], per = 'all', limit = 100, title = '', item = null;
+let REF, moves = [], all = [], per = 'all', limit = 100, title = '', item = null;
 const find = (t, id) => REF[t].find(x => x.id === id) || { name: '–', unit: '', kind: 'inv' };
 const inPer = r => per === 'all' || r.day >= (per === '30' ? isoDay(-29) : isoDay().slice(0, 5) + '01-01');
 const stamp = ts => ruDay(new Date(Date.parse(ts) + 5 * 36e5).toISOString()) + ' ' + ruTime(ts);
 function draw() {
   const every = all.filter(inPer), r = every.filter(x => !x.cancelled_at), iss = v => Stats.plural(v, 'выдача', 'выдачи', 'выдач'), qn = v => Num.fmt(v) + ' ' + item.unit; $('#xl').disabled = !every.length;
-  if (!every.length) { $('#res').innerHTML = '<p class="hint" style="margin-top:.75rem">Выдач за это время нет.</p>'; return; }
+  const mv = moves.filter(inPer), mvs = mv.length ? `<h3>Приход, пересчёт и списание</h3><div class="box pvw ht"><table class="pv"><thead><tr><th>Дата</th><th>Операция</th><th>Изменение</th><th>Стало</th><th>Откуда / причина</th><th>Кто внёс</th><th>Записано</th><th>Отмена</th></tr></thead><tbody>${mv.map(x => `<tr><td>${ruDay(x.day)}</td><td>${OPS[x.kind]}</td><td${x.cancelled_at ? ' class="x"' : ''}><b>${x.qty > 0 ? '+' : ''}${Num.fmt(x.qty)}</b> ${esc(item.unit)}</td><td>${Num.fmt(x.after)}</td><td>${esc(x.note || '')}</td><td>${esc(x.user_name)}</td><td>${stamp(x.created_at)}</td><td>${x.cancelled_at ? esc(x.cancelled_by) + ', ' + stamp(x.cancelled_at) : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+  if (!every.length) { $('#res').innerHTML = '<p class="hint" style="margin-top:.75rem">Выдач за это время нет.</p>' + mvs; return; }
   const n = k => new Set(r.map(x => x[k])).size, sum = l => l.reduce((a, x) => Num.clean(a + Number(x.qty)), 0), last = r.reduce((a, x) => x.day > a ? x.day : a, '');
   $('#res').innerHTML = `<div class="kpi">${item ? `<div><b>${esc(qn(sum(r)))}</b><span>Выдано</span></div>` : `<div><b>${n('item_id')}</b><span>Разных позиций</span></div>`}<div><b>${n('batch')}</b><span>Выдач</span></div><div><b>${T === 'recipient' ? n('place_id') : n('recipient_id')}</b><span>${T === 'recipient' ? 'Объектов' : 'Получателей'}</span></div><div><b>${last ? ruDay(last) : '–'}</b><span>Последняя выдача</span></div></div>
     <div class="box" id="c0"></div><div class="two"><div class="box" id="c1"></div><div class="box" id="c2"></div></div>
-    <h3>История</h3><div class="box pvw ht"><table class="pv"><thead><tr><th>Дата</th>${item ? '' : '<th>Позиция</th>'}<th>Кол-во</th>${T === 'recipient' ? '' : '<th>Кому</th>'}${T === 'place' ? '' : '<th>Объект</th>'}<th>Выдал</th><th>Записано</th><th>Отмена</th></tr></thead><tbody>${every.slice(0, limit).map(x => { const i = find('items', x.item_id), c = x.cancelled_at ? ' class="x"' : '';
+    <h3>История выдач</h3><div class="box pvw ht"><table class="pv"><thead><tr><th>Дата</th>${item ? '' : '<th>Позиция</th>'}<th>Кол-во</th>${T === 'recipient' ? '' : '<th>Кому</th>'}${T === 'place' ? '' : '<th>Объект</th>'}<th>Выдал</th><th>Записано</th><th>Отмена</th></tr></thead><tbody>${every.slice(0, limit).map(x => { const i = find('items', x.item_id), c = x.cancelled_at ? ' class="x"' : '';
       return `<tr><td>${ruDay(x.day)}</td>${item ? '' : `<td${c}><a class="ln" href="${trackUrl('item', x.item_id)}">${esc(i.name)}</a></td>`}<td${c}><b>${Num.fmt(x.qty)}</b> ${esc(i.unit)}</td>${T === 'recipient' ? '' : `<td><a class="ln" href="${trackUrl('recipient', x.recipient_id)}">${esc(find('recipients', x.recipient_id).name)}</a></td>`}${T === 'place' ? '' : `<td><a class="ln" href="${trackUrl('place', x.place_id)}">${esc(find('places', x.place_id).name)}</a></td>`}<td>${esc(x.user_name)}</td><td>${stamp(x.created_at)}</td><td>${x.cancelled_at ? esc(x.cancelled_by) + ', ' + stamp(x.cancelled_at) : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    ${every.length > limit ? `<button type="button" id="more" style="margin:1rem auto;display:flex">Показать ещё, всего ${every.length}</button>` : ''}`;
+    ${every.length > limit ? `<button type="button" id="more" style="margin:1rem auto;display:flex">Показать ещё, всего ${every.length}</button>` : ''}${mvs}`;
   if ($('#more')) $('#more').onclick = () => { limit += 200; draw(); };
   const a = per === '30' ? isoDay(-29) : per === 'year' ? isoDay().slice(0, 5) + '01-01' : every.reduce((m, x) => x.day < m ? x.day : m, isoDay());
   const s = Stats.series(r, a, isoDay(), item ? sum : l => new Set(l.map(x => x.batch)).size);
@@ -54,7 +55,8 @@ page('История', 'admin', async () => {
   const o = T === 'user' ? { name: ID } : REF[T + 's'].find(x => x.id === id); if (!o) throw new Error('Такой записи нет в справочнике.');
   title = o.name; if (T === 'item') item = o;
   const sub = item ? KIND[o.kind] + ((c.find(x => x.id === o.cat_id) || {}).name ? ', ' + c.find(x => x.id === o.cat_id).name : '') : T === 'recipient' ? 'Получатель' + (o.grp ? ', ' + o.grp : '') : T === 'place' ? 'Объект' : 'Выдавал со склада';
-  $('#hh').innerHTML = `${item ? pic(o, c) : T === 'place' ? '' : avatar(o.name)}<div><p class="eb">${esc(sub)}</p><h1>${esc(T === 'place' ? placeName(o.name) : o.name)}</h1></div>`;
+  if (item) moves = (await fetchAll(() => sb.from('hs_moves').select('*').eq('item_id', id))).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  $('#hh').innerHTML = `${item ? pic(o, c) : T === 'place' ? '' : avatar(o.name)}<div><p class="eb">${esc(sub)}</p><h1>${esc(T === 'place' ? placeName(o.name) : o.name)}</h1>${item ? `<p>${stockLine(o)}</p>` : ''}</div>`;
   draw(); Photos.load(i).catch(() => {});
 });
 </script>

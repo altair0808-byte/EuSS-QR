@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Склад — EuSS HS</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2aa3b5">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="EuSS HS">
+<meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
+<body><main class="mid"><div class="top"><h1>Остатки на складе</h1></div>
+<div class="seg" id="md"><button type="button" data-v="list" class="on" aria-pressed="true">Остатки</button><button type="button" data-v="in" aria-pressed="false">Приход</button><button type="button" data-v="count" aria-pressed="false">Пересчёт</button><button type="button" data-v="off" aria-pressed="false">Списание</button></div>
+<p class="hint" id="tip" style="margin-top:.6rem"></p>
+<div class="kpi" id="kp"></div>
+<div class="f4" id="fm" style="grid-template-columns:1fr 1fr"><label id="dl">Дата<input id="day" type="date"></label><label><span id="nl"></span><input id="nt" maxlength="120" autocomplete="off"></label></div>
+<div class="chips" id="ct" role="group" aria-label="Категория"></div>
+<label>Поиск<input id="fs" type="search" placeholder="Название" autocomplete="off"></label>
+<div class="box lst" id="ls"></div>
+<div class="bar" id="br" hidden><p class="err" id="er" role="alert"></p><button class="go" id="go" type="button"></button></div></main>
+<script src="errbar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script>
+<script>
+let items = [], cats = [], mode = 'list', cat = '', state = '', batch = '';
+const val = new Map();   // item_id -> число, введённое в текущем режиме
+const newBatch = () => { const a = crypto.getRandomValues(new Uint8Array(16)); a[6] = a[6] & 15 | 64; a[8] = a[8] & 63 | 128; return [...a].map(x => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); };
+const TIP = { list: 'Нажмите на позицию, чтобы задать минимум и открыть историю.', in: 'Впишите, сколько пришло. Количество прибавится к остатку.', count: 'Впишите, сколько лежит на самом деле. Остаток станет таким, разница попадёт в журнал. С этого удобно начать.', off: 'Для испорченного, просроченного или потерянного. Количество вычтется из остатка.' };
+const NOTE = { in: ['Откуда', 'Поставщик или склад'], count: ['Комментарий', 'Необязательно'], off: ['Причина', 'Например: порвались'] };
+const wrong = i => { const v = val.get(i.id); return v !== undefined && (!(v >= 0 && v <= 1000000) || (v === 0 && mode !== 'count') || (mode === 'off' && v > (i.stock || 0))); };
+function draw() {
+  const cnt = s => items.filter(i => stockState(i) === s).length, act = mode !== 'list';
+  $('#tip').textContent = TIP[mode]; $('#fm').hidden = !act; $('#br').hidden = !act; $('#kp').hidden = act; $('#dl').hidden = mode === 'count';
+  if (act) { $('#nl').textContent = NOTE[mode][0]; $('#nt').placeholder = NOTE[mode][1]; }
+  $('#kp').innerHTML = ['ok', 'low', 'zero', 'na'].map(s => `<button type="button" data-s="${s}" class="${state === s ? 'on' : ''}" aria-pressed="${state === s}"><b>${cnt(s)}</b><span>${STOCK[s]}</span></button>`).join('');
+  $('#ct').innerHTML = [['', 'Все', ''], ...cats.filter(c => items.some(i => i.cat_id === c.id)).map(c => [String(c.id), c.name, iconSvg(c.icon)])].map(([v, n, g]) => `<button type="button" data-c="${v}" class="${v === cat ? 'on' : ''}" aria-pressed="${v === cat}">${g}${esc(n)}</button>`).join('');
+  const s = $('#fs').value.trim().toLowerCase(), l = items.filter(i => (!cat || i.cat_id === +cat) && (act || !state || stockState(i) === state) && i.name.toLowerCase().includes(s));
+  const known = new Set(cats.map(c => c.id)), gs = [...cats, { id: null, name: 'Без категории', kind: '' }].map(c => [c, l.filter(i => (known.has(i.cat_id) ? i.cat_id : null) === c.id)]).filter(x => x[1].length);
+  $('#ls').innerHTML = gs.map(([c, a]) => `<h4>${iconSvg(c.icon)}${esc((c.kind ? KIND[c.kind] + ': ' : '') + c.name)}</h4>` + a.map(i => { const v = val.get(i.id);
+    return `<div class="sk${v !== undefined ? ' has' : ''}${wrong(i) ? ' over' : ''}" data-id="${i.id}">${pic(i, cats)}<span class="n">${esc(i.name)}</span>${stockLine(i)}<span class="r">${act ? `<input inputmode="decimal" value="${v !== undefined && !Number.isNaN(v) ? Num.fmt(v) : ''}" placeholder="${mode === 'count' ? 'факт' : '0'}" aria-label="${OPS[mode]}: ${esc(i.name)}"><small>${esc(i.unit)}</small>` : `<span>${i.stock == null ? '–' : Num.fmt(i.stock)} <small>${esc(i.unit)}</small></span><button type="button" class="mini">Открыть</button>`}</span></div>`; }).join('')).join('') || '<p class="hint" style="padding:0 1rem">Ничего не найдено</p>';
+  Photos.paint($('#ls')); bar();
+}
+function bar() {
+  if (mode === 'list') return; const bad = items.filter(wrong), n = val.size;
+  $('#go').disabled = !n || bad.length > 0; $('#go').textContent = bad.length ? (mode === 'off' && bad[0].stock != null && val.get(bad[0].id) > bad[0].stock ? 'Больше, чем есть: ' : 'Проверьте число: ') + bad[0].name : n ? 'Проверить и сохранить: позиций ' + n : 'Впишите количество';
+}
+seg($('#md'), v => { if (val.size && !confirm('Введённые числа не сохранены. Перейти?')) { document.querySelectorAll('#md button').forEach(b => { b.classList.toggle('on', b.dataset.v === mode); b.setAttribute('aria-pressed', b.dataset.v === mode); }); return; } mode = v; val.clear(); batch = newBatch(); $('#nt').value = ''; $('#er').textContent = ''; draw(); });
+$('#kp').onclick = e => { const b = e.target.closest('button'); if (b) { state = state === b.dataset.s ? '' : b.dataset.s; draw(); } };
+$('#ct').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; draw(); } };
+$('#fs').oninput = draw;
+$('#ls').oninput = e => { const r = e.target.closest('.sk'), id = +r.dataset.id, t = e.target.value.trim(); if (t === '') val.delete(id); else val.set(id, Num.parse(t)); r.classList.toggle('has', val.has(id)); r.classList.toggle('over', wrong(items.find(i => i.id === id))); bar(); };
+$('#ls').onclick = e => { if (mode !== 'list') return; const r = e.target.closest('.sk'); if (r) card(items.find(i => i.id === +r.dataset.id)); };
+function card(i) {
+  const d = sheet(`<div class="hh" style="margin:0">${pic(i, cats)}<div><p class="eb">${STOCK[stockState(i)]}</p><h2>${esc(i.name)}</h2></div></div>
+    <p style="margin-top:.75rem;font-size:1.5rem;font-weight:800">${i.stock == null ? '–' : Num.fmt(i.stock)} ${esc(i.unit)}</p><p class="hint">${i.counted_at ? 'Последний пересчёт: ' + ruDay(new Date(Date.parse(i.counted_at) + 5 * 36e5).toISOString()) : 'Пересчёта ещё не было'}</p>
+    <label>Предупреждать, когда останется (${esc(i.unit)})<input id="mq" inputmode="decimal" value="${i.min_qty == null ? '' : Num.fmt(i.min_qty)}" placeholder="Не предупреждать"></label><p class="err" role="alert"></p>
+    <button type="button" class="go" id="ms">Сохранить</button><a class="btn" href="${trackUrl('item', i.id)}" style="margin-top:.5rem;width:100%">Вся история</a><button type="button" class="ghost" data-x style="display:flex;margin:.5rem auto 0">Закрыть</button>`, i.name);
+  Photos.paint(d);
+  $('#ms').onclick = async () => { const t = $('#mq').value.trim(), v = t === '' ? null : Num.parse(t); if (v !== null && !(v >= 0)) { d.querySelector('.err').textContent = 'Впишите число или оставьте пустым'; return; }
+    try { must(await sb.from('hs_items').update({ min_qty: v }).eq('id', i.id)); i.min_qty = v; d.close(); draw(); toast('Сохранено'); } catch (e) { d.querySelector('.err').textContent = errText(e); } };
+}
+$('#go').onclick = () => {
+  const day = mode === 'count' ? isoDay() : $('#day').value, note = $('#nt').value.trim(), m = !day ? 'Укажите дату' : day > isoDay() ? 'Дата не может быть в будущем' : mode === 'off' && !note ? 'Укажите причину списания' : '';
+  $('#er').textContent = m; if (m) return;
+  const l = items.filter(i => val.has(i.id)), sg = (i, v) => mode === 'in' ? Num.clean((i.stock || 0) + v) : mode === 'off' ? Num.clean(i.stock - v) : v;
+  const d = sheet(`<p class="eb">${ruDay(day)}</p><h2>${OPS[mode]}</h2>${note ? `<p class="hint">${esc(note)}</p>` : ''}<ul class="sum">${l.map(i => { const v = val.get(i.id); return `<li>${pic(i, cats)}<span>${esc(i.name)}<small style="display:block">станет ${Num.fmt(sg(i, v))} ${esc(i.unit)}, было ${i.stock == null ? 'не внесено' : Num.fmt(i.stock)}</small></span><b>${mode === 'in' ? '+' : mode === 'off' ? '−' : ''}${Num.fmt(v)} ${esc(i.unit)}</b></li>`; }).join('')}</ul>
+    <p class="err" role="alert"></p><button type="button" class="go">Сохранить</button><button type="button" class="ghost" data-x style="display:flex;margin:.5rem auto 0">Назад</button>`, OPS[mode]);
+  Photos.paint(d); const go = d.querySelector('.go');
+  go.onclick = async () => { go.disabled = true; d.querySelector('.err').textContent = '';
+    try { const n = must(await sb.rpc('hs_stock_save', { p_batch: batch, p_kind: mode, p_day: day, p_note: note, p_lines: l.map(i => ({ item_id: i.id, qty: val.get(i.id) })) }));
+      batch = newBatch(); val.clear(); $('#nt').value = ''; d.close(); toast(OPS[mode] + (mode === 'off' ? ' сохранено' : ' сохранён') + ', позиций: ' + n); await load(); scrollTo(0, 0); }
+    catch (e) { d.querySelector('.err').textContent = errText(e); go.disabled = false; } };
+};
+async function load() {
+  const [i, c] = await Promise.all([fetchAll(() => sb.from('hs_items').select('*').eq('archived', false)), fetchAll(() => sb.from('hs_cats').select('*'))]);
+  cats = c.sort((a, b) => (a.kind < b.kind) - (a.kind > b.kind) || a.sort - b.sort || a.id - b.id); items = i.sort((a, b) => a.sort - b.sort || a.id - b.id); draw();
+}
+page('Склад', 'admin', async () => { $('#day').value = $('#day').max = isoDay(); batch = newBatch(); const m = q.get('m'); if (OPS[m]) document.querySelector(`#md [data-v=${m}]`).click(); await load(); Photos.load(items).catch(() => {}); });
+</script>
+<script src="pwa.js"></script>
+</body></html>

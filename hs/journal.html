@@ -6,19 +6,20 @@
 <meta name="format-detection" content="telephone=no"><meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hs.css"></head>
-<body><main class="mid"><div class="top"><h1>Журнал выдач</h1></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button></div>
-<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label><label>Категория<select id="fc"></select></label></div><label>Поиск<input id="fs" type="search" placeholder="Позиция, получатель, кто выдал" autocomplete="off"></label><div id="res"></div></main>
+<body><main class="mid"><div class="top"><h1>Журнал</h1></div><div class="seg" id="tp" hidden><button type="button" data-v="" class="on" aria-pressed="true">Всё</button><button type="button" data-v="out" aria-pressed="false">Выдачи</button><button type="button" data-v="in" aria-pressed="false">Приход</button><button type="button" data-v="off" aria-pressed="false">Списания</button><button type="button" data-v="count" aria-pressed="false">Пересчёты</button></div><div class="seg" id="pr"><button type="button" data-v="day">Сегодня</button><button type="button" data-v="week">7 дней</button><button type="button" data-v="month" class="on">Этот месяц</button><button type="button" data-v="prev">Прошлый месяц</button><button type="button" data-v="year">Этот год</button></div>
+<div class="f4" style="margin-top:.75rem"><label>С<input type="date" id="d1"></label><label>По<input type="date" id="d2"></label><label>Объект<select id="fp"></select></label><label>Кому<select id="fr"></select></label><label>Категория<select id="fc"></select></label></div><label>Поиск<input id="fs" type="search" placeholder="Позиция, получатель, кто выдал" autocomplete="off"></label><div id="res"></div><div class="row"><button type="button" id="xl" style="flex:none">Скачать Excel</button></div></main>
 <script src="errbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script>
+<script src="config.js"></script><script src="num.js"></script><script src="app.js"></script><script src="pics.js"></script><script src="xlsx-writer.js"></script>
 <script>
-const SHOW_CANCELLED = true;
+const SHOW_CANCELLED = true; let type = '';   // '' = всё, out = выдачи, in, off, count
 // ---- период и фильтры ----
 let REF = { items: [], places: [], recipients: [], cats: [] }, rows = [], seq = 0;
 function preset(v) {
   const t = isoDay(), m1 = t.slice(0, 8) + '01'; let a = t, b = t;
   if (v === 'week') a = isoDay(-6);
   if (v === 'month') a = m1;
+  if (v === 'year') a = t.slice(0, 5) + '01-01';
   if (v === 'prev') { b = new Date(Date.parse(m1) - 864e5).toISOString().slice(0, 10); a = b.slice(0, 8) + '01'; }
   $('#d1').value = a; $('#d2').value = b;
 }
@@ -35,7 +36,8 @@ async function load() {
   $('#res').innerHTML = '<p class="hint">Загрузка…</p>';
   try {
     const r = await fetchAll(() => { let s = sb.from('hs_issues').select('*').gte('day', a).lte('day', b); if (!SHOW_CANCELLED) s = s.is('cancelled_at', null); return s; });
-    if (my !== seq) return; rows = r; draw();
+    const m = ME.admin ? await fetchAll(() => sb.from('hs_moves').select('*').gte('day', a).lte('day', b)) : [];
+    if (my !== seq) return; rows = r.concat(m.map(x => ({ ...x, mv: x.kind }))); draw();
   } catch (e) { if (my === seq) { rows = []; $('#res').innerHTML = `<p class="err" role="alert">${esc(errText(e))}</p>`; } }
 }
 const itemOf = id => REF.items.find(x => x.id === id) || { name: '–', unit: '', kind: 'inv' };
@@ -50,27 +52,37 @@ let limit = 50;
 $('#fs').oninput = () => { limit = 50; draw(); };
 const link = (t, id, name) => ME.admin ? `<a class="ln" href="${trackUrl(t, id)}">${esc(name)}</a>` : esc(name);
 function draw() {
-  const s = $('#fs').value.trim().toLowerCase(), hit = r => !s || [itemOf(r.item_id).name, nm('recipients', r.recipient_id), nm('places', r.place_id), r.user_name].some(x => x.toLowerCase().includes(s));
-  const show = new Set(picked().filter(hit).map(r => r.batch)), g = new Map();   // выдача показывается целиком, даже если подошла одна позиция
+  const s = $('#fs').value.trim().toLowerCase(), hit = r => !s || [itemOf(r.item_id).name, r.mv ? r.note || '' : nm('recipients', r.recipient_id), r.mv ? OPS[r.mv] : nm('places', r.place_id), r.user_name].some(x => x.toLowerCase().includes(s));
+  const show = new Set(picked().filter(x => !type || (x.mv || 'out') === type).filter(hit).map(r => r.batch)), g = new Map();   // выдача показывается целиком, даже если подошла одна позиция
   rows.filter(r => show.has(r.batch)).forEach(r => { if (!g.has(r.batch)) g.set(r.batch, []); g.get(r.batch).push(r); });
-  const l = [...g.values()].sort((a, b) => b[0].day.localeCompare(a[0].day) || b[0].id - a[0].id), today = isoDay();
+  const l = [...g.values()].sort((a, b) => b[0].day.localeCompare(a[0].day) || b[0].created_at.localeCompare(a[0].created_at) || b[0].id - a[0].id), today = isoDay();
   const mine = r => ME.admin || (r.user_id === ME.id && new Date(Date.parse(r.created_at) + 5 * 36e5).toISOString().slice(0, 10) === today);
-  $('#res').innerHTML = (l.length ? `<p class="hint" style="margin-top:.75rem">Выдач: ${l.length}</p>` : '<p class="hint" style="margin-top:.75rem">За этот период выдач нет.</p>') + l.slice(0, limit).map(b => { const f = b[0], act = b.filter(r => !r.cancelled_at);
-    return `<div class="box bt${act.length ? '' : ' off'}" data-b="${f.batch}"><div class="h"><b>${link('recipient', f.recipient_id, nm('recipients', f.recipient_id))} · ${link('place', f.place_id, nm('places', f.place_id))}</b><small>${ruDay(f.day)}</small></div>
-      <small>Выдал: ${link('user', f.user_name, f.user_name)}, запись ${ruDay(new Date(Date.parse(f.created_at) + 5 * 36e5).toISOString())} в ${ruTime(f.created_at)}</small>
+  $('#res').innerHTML = (l.length ? `<p class="hint" style="margin-top:.75rem">${type === 'out' || !ME.admin ? 'Выдач' : 'Записей'}: ${l.length}</p>` : '<p class="hint" style="margin-top:.75rem">За этот период записей нет.</p>') + l.slice(0, limit).map(b => { const f = b[0], act = b.filter(r => !r.cancelled_at), can = act.length && mine(f) && f.mv !== 'count', word = f.mv === 'in' ? 'приход' : f.mv === 'off' ? 'списание' : 'выдачу';
+    return `<div class="box bt${act.length ? '' : ' off'}${f.mv ? ' m-' + f.mv : ''}" data-b="${f.batch}"><div class="h"><b><span class="opk">${f.mv ? OPS[f.mv] : 'Выдача'}</span>${f.mv ? esc(f.note || '') : link('recipient', f.recipient_id, nm('recipients', f.recipient_id)) + ' · ' + link('place', f.place_id, placeName(nm('places', f.place_id)))}</b><small>${ruDay(f.day)}</small></div>
+      <small>${f.mv ? 'Внёс' : 'Выдал'}: ${link('user', f.user_name, f.user_name)}, запись ${ruDay(new Date(Date.parse(f.created_at) + 5 * 36e5).toISOString())} в ${ruTime(f.created_at)}</small>
       <ul class="sum">${b.map(r => { const i = itemOf(r.item_id);
-        return `<li class="${r.cancelled_at ? 'x' : ''}">${pic(i, REF.cats)}<span>${link('item', r.item_id, i.name)}</span><b>${Num.fmt(r.qty)} ${esc(i.unit)}</b>${r.cancelled_at ? `<small>отменил ${esc(r.cancelled_by)}, ${ruDay(new Date(Date.parse(r.cancelled_at) + 5 * 36e5).toISOString())} ${ruTime(r.cancelled_at)}</small>` : act.length > 1 && mine(r) ? `<button type="button" class="danger" data-c="${r.id}" aria-label="Отменить: ${esc(i.name)}">Отменить</button>` : ''}</li>`; }).join('')}</ul>
-      ${act.length && mine(f) ? `<div class="row"><button type="button" class="mini danger" data-c="${act.map(r => r.id).join()}">Отменить выдачу</button></div>` : ''}</div>`; }).join('')
+        return `<li class="${r.cancelled_at ? 'x' : ''}">${pic(i, REF.cats)}<span>${link('item', r.item_id, i.name)}</span><b>${r.mv && r.qty > 0 ? '+' : ''}${Num.fmt(r.qty)} ${esc(i.unit)}${r.mv ? `<small style="display:block;font-weight:500">стало ${Num.fmt(r.after)}</small>` : ''}</b>${r.cancelled_at ? `<small>отменил ${esc(r.cancelled_by)}, ${ruDay(new Date(Date.parse(r.cancelled_at) + 5 * 36e5).toISOString())} ${ruTime(r.cancelled_at)}</small>` : act.length > 1 && can ? `<button type="button" class="danger" data-mv="${r.mv || ''}" data-c="${r.id}" aria-label="Отменить: ${esc(i.name)}">Отменить</button>` : ''}</li>`; }).join('')}</ul>
+      ${can ? `<div class="row"><button type="button" class="mini danger" data-mv="${f.mv || ''}" data-c="${act.map(r => r.id).join()}">Отменить ${word}</button></div>` : ''}</div>`; }).join('')
     + (l.length > limit ? '<button type="button" id="more" style="margin:1rem auto;display:flex">Показать ещё</button>' : '');
   Photos.paint($('#res')); if ($('#more')) $('#more').onclick = () => { limit += 50; draw(); };
 }
 $('#res').onclick = async e => {
   const b = e.target.closest('[data-c]'); if (!b) return; const ids = b.dataset.c.split(',').map(Number);
-  if (!confirm(ids.length > 1 ? 'Отменить выдачу, позиций: ' + ids.length + '?' : 'Отменить эту позицию?')) return;
+  if (!confirm(ids.length > 1 ? 'Отменить запись, позиций: ' + ids.length + '?' : 'Отменить эту позицию?')) return;
   b.disabled = true;
-  try { must(await sb.rpc('hs_issue_cancel', { p_ids: ids })); toast('Отменено'); await load(); } catch (x) { toast(errText(x)); b.disabled = false; }
+  try { must(await sb.rpc(b.dataset.mv ? 'hs_move_cancel' : 'hs_issue_cancel', { p_ids: ids })); toast('Отменено'); await load(); } catch (x) { toast(errText(x)); b.disabled = false; }
 };
-page('Журнал', 'staff', async () => { preset('month'); await refs(); await load(); Photos.load(REF.items).catch(() => {}); });
+seg($('#tp'), v => { type = v; limit = 50; draw(); });
+$('#xl').onclick = () => {
+  const s = $('#fs').value.trim().toLowerCase(), l = picked().filter(x => !type || (x.mv || 'out') === type).filter(r => !s || [itemOf(r.item_id).name, r.mv ? r.note || '' : nm('recipients', r.recipient_id), r.user_name].some(x => x.toLowerCase().includes(s))).sort((a, b) => a.day.localeCompare(b.day) || a.created_at.localeCompare(b.created_at));
+  if (!l.length) { toast('Нечего выгружать'); return; }
+  const wb = new XlsxWriter.Workbook({ title: 'EuSS HS: журнал', creator: 'EuSS HS' }), S = wb.style({ font: { b: 1, color: 'FFFFFF' }, fill: '00808E', border: 'thin' }), C = wb.style({ border: 'thin' }), at = t => ruDay(new Date(Date.parse(t) + 5 * 36e5).toISOString()) + ' ' + ruTime(t);
+  const ws = wb.addSheet('Журнал', { widths: [12, 12, 28, 10, 8, 28, 14, 28, 24, 18, 34], freeze: { row: 1 }, filter: 'A1:K' + (l.length + 1) });
+  ['Дата', 'Операция', 'Позиция', 'Кол-во', 'Ед.', 'Кому', 'Объект', 'Откуда / причина', 'Кто внёс', 'Записано', 'Отмена'].forEach((t, c) => ws.set(1, c + 1, t, S));
+  l.forEach((x, n) => { const i = itemOf(x.item_id); [ruDay(x.day), x.mv ? OPS[x.mv] : 'Выдача', i.name, Number(x.qty), i.unit, x.mv ? '' : nm('recipients', x.recipient_id), x.mv ? '' : nm('places', x.place_id), x.note || '', x.user_name, at(x.created_at), x.cancelled_at ? x.cancelled_by + ', ' + at(x.cancelled_at) : ''].forEach((v, c) => ws.set(n + 2, c + 1, v, C)); });
+  wb.download('HS-журнал-' + $('#d1').value + '_' + $('#d2').value + '.xlsx');
+};
+page('Журнал', 'staff', async () => { $('#tp').hidden = !ME.admin; preset('month'); await refs(); await load(); Photos.load(REF.items).catch(() => {}); });
 </script>
 <script src="pwa.js"></script>
 </body></html>

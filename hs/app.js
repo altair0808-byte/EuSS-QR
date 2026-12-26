@@ -57,9 +57,10 @@ function header(title) {
   const home = /(^|\/)(index\.html)?$/.test(location.pathname);
   const h = document.createElement('header'); h.className = 'hd';
   h.innerHTML = `<div><a class="lg" href="index.html" aria-label="На главную"><img src="euss-logo.png" alt="EuSS"><span class="hsb">HS</span><span class="sep"></span><span class="sub">${esc(title)}</span></a>
-    <nav class="nav">${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
+    <nav class="nav" style="display:flex;gap:.5rem">${ME && ME.admin ? `<button class="btn s${home ? '' : ' wide'}" id="tol" type="button" title="Перейти в прачечную без входа">⇄ Прачечная</button>` : ''}${home ? '<button class="btn s" id="out" type="button">Выйти</button>' : '<a class="btn s" href="index.html">← Главная</a>'}</nav></div>`;
   document.body.prepend(h);
-  if (home) $('#out').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
+  if ($('#tol')) $('#tol').onclick = e => jump('laundry', LAUNDRY_KEY, '../index.html', e.currentTarget);
+  if (home) $('#out').onclick = async () => { closeLinked(LAUNDRY_KEY); await sb.auth.signOut({ scope: 'local' }); location.replace('index.html'); };
 }
 function fail(e, retry) {
   const m = $('main') || document.body.appendChild(document.createElement('main'));
@@ -113,3 +114,21 @@ function sheet(html, label) {
 }
 const trackUrl = (t, id) => 'track.html?t=' + t + '&id=' + encodeURIComponent(id);
 const placeName = n => /^\d+$/.test(n) ? 'Объект ' + n : n;
+
+// ---- переход между прачечной и HS без повторного входа (функция switch-site, только для админов) ----
+const LINKED = 'euss_linked';   // пара аккаунтов этого админа: при выходе закрываем оба
+async function jump(to, key, url, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke('switch-site', { body: { to } });
+    if (error) { let m = ''; const c = error.context; try { m = (await c.json()).error; } catch (e) {} throw new Error(m || (c && c.status === 404 ? 'Функция switch-site ещё не создана в Supabase' : 'Нет связи. Проверьте интернет и функцию switch-site')); }
+    const o = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storageKey: key, autoRefreshToken: false } });
+    const r = await o.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' }); if (r.error) throw r.error;
+    try { localStorage.setItem(LINKED, (await sb.auth.getSession()).data.session.user.id + ' ' + r.data.user.id); } catch (e) {}
+    location.href = url;
+  } catch (e) { toast('Не удалось перейти: ' + e.message); if (btn) btn.disabled = false; }
+}
+function closeLinked(key) {
+  try { const s = JSON.parse(localStorage.getItem(key) || 'null'), ids = (localStorage.getItem(LINKED) || '').split(' '); if (s && s.user && ids.includes(s.user.id)) localStorage.removeItem(key); localStorage.removeItem(LINKED); } catch (e) {}
+}
+const LAUNDRY_KEY = cfgOk ? 'sb-' + new URL(CFG.SUPABASE_URL).hostname.split('.')[0] + '-auth-token' : '';

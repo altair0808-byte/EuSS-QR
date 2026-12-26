@@ -64,3 +64,9 @@ const Photos = (() => {
   }
   return { load, paint, shrink, get: id => mem.get(id), forget: id => mem.delete(id) };
 })();
+
+// остаток: пусто = ещё не внесён, 0 = закончилось, не больше минимума = мало
+const stockState = i => i.stock == null ? 'na' : i.stock <= 0 ? 'zero' : i.min_qty != null && i.stock <= i.min_qty ? 'low' : 'ok';
+const STOCK = { na: 'Остаток не внесён', zero: 'Закончилось', low: 'Мало', ok: 'В наличии' };
+const stockLine = i => { const s = stockState(i); return `<span class="st ${s}">${s === 'na' || s === 'zero' ? STOCK[s] : `На складе: <b>${Num.fmt(i.stock)}</b>${s === 'low' ? ' · мало' : ''}`}</span>`; };
+const OPS = { in: 'Приход', count: 'Пересчёт', off: 'Списание' };
